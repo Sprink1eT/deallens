@@ -5,12 +5,32 @@
 开始前请先读 `README.md`，并遵守：
 
 - 不要改 `src/engine/compare.ts` 已有函数的计算语义；新增函数可以，但要配单元测试。
-- 每个任务一个分支（`qoder/<任务名>`），完成后 `npm test && npm run build` 全部通过再合并。
 - 不要读取、复制或提交任何 `.csv` / `.env*` 文件。API Key 只在 Sites 的 Secrets 面板里设置。
+
+## 协作流程（分支 + PR）
+
+仓库：<https://github.com/Sprink1eT/deallens>（私有）。作者、队友、Claude 和 Qoder 都会改代码，所以**任何人都不直接往 `main` 推送**，一律走分支 + Pull Request：
+
+1. 开工前同步：`git switch main && git pull`。
+2. 每个任务新建一个分支，分支名见各任务标题下方，例如 `git switch -c qoder/deploy-sites`。
+3. 小步提交，提交信息用 `feat: / fix: / docs: / chore:` 前缀，写清做了什么。
+4. 推送前本地跑通：`npm test && npm run build`。
+5. `git push -u origin <分支名>`，在 GitHub 上对 `main` 开 PR：
+   - 标题以 `[Qoder]` 开头；
+   - 正文写：做了什么、怎么验收的（贴截图或命令输出）、有没有遗留问题；
+   - 一个 PR 只做一个任务，不要把无关改动带进来。
+6. **不要自己合并**。由作者（Sprink1eT）审阅后合并；审阅意见在同一个分支上继续提交即可。
+7. 合并后在下方“过程记录”补一行，写上 PR 链接。
+
+> Qoder 额度有限：动手前先读完对应任务和相关文件，尽量一次做对；拿不准的地方在 PR 里写明，不要反复试错。
 
 ---
 
 ## 任务 1：部署到 Qoder Sites
+
+分支：`qoder/deploy-sites` · PR 标题：`[Qoder] 部署到 Qoder Sites`
+
+从合并后的最新 `main` 部署。部署产生的配置文件（如有）和“过程记录”的更新提交到这个分支，PR 正文附上站点地址和 health 接口返回结果。如果部署完全不需要改文件，也要开一个只更新“过程记录”的 PR。
 
 1. `npm install && npm run build`
 2. 用 `/sites` 部署：静态目录 `dist/`，云函数入口 `functions/index.ts`。
@@ -23,9 +43,17 @@
 
 ## 任务 2：适配识图接口（如部署后遇到问题）
 
+分支：`qoder/sites-adapter` · PR 标题：`[Qoder] 适配 Sites 运行时`
+
+只在任务 1 部署后确实出问题时才做。PR 正文写清报错现象、原因和改法；合并后重新部署一次并贴上验收结果。
+
 `functions/analyze.ts` 是平台无关的纯 TypeScript，`functions/handler.ts` 负责路由。如果 Sites 运行时有差异（路径前缀、请求体大小、超时），只在 `handler.ts` 里适配，并在下方“过程记录”写明改了什么、为什么。
 
 ## 任务 3：新功能「手动录入菜价表」
+
+分支：`qoder/manual-menu` · PR 标题：`[Qoder] 手动录入菜价表`
+
+可以和任务 1 并行，从最新 `main` 拉分支。PR 正文附上单元测试输出和手机宽度下的截图。
 
 **场景**：有些店没有点餐小程序，或者用户懒得截菜单。用户可以直接把菜价打成一段文字（或从备忘录粘贴），当作这家店的菜单使用。
 
@@ -56,6 +84,6 @@
 
 ## 过程记录（Qoder 填写）
 
-| 日期 | 任务 | 做了什么 | 遇到的问题 |
-| ---- | ---- | -------- | ---------- |
-|      |      |          |            |
+| 日期 | 任务 | PR | 做了什么 | 遇到的问题 |
+| ---- | ---- | -- | -------- | ---------- |
+|      |      |    |          |            |
