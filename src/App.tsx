@@ -4,13 +4,13 @@ import { Hero, SiteHeader } from './components/Hero';
 import { StoreReport } from './components/StoreReport';
 import { UploadStudio } from './components/UploadStudio';
 import { Money, SectionHeading } from './components/ui';
-import { REAL_CASE } from './data/realCase';
+import { REAL_CASE, realCaseInitialTweaks } from './data/realCase';
 import { auditDeal, compareAcrossPlatforms, rankSetsOnPlatform, storeClaims } from './engine/compare';
 import type { UserTweaks } from './types';
 import { PLATFORM_META } from './types';
 
 function RealCase() {
-  const [tweaks, setTweaks] = useState<UserTweaks>({ picks: {}, prices: {} });
+  const [tweaks, setTweaks] = useState<UserTweaks>(realCaseInitialTweaks);
   const cross = useMemo(() => compareAcrossPlatforms(REAL_CASE, 'duo', tweaks), [tweaks]);
   const ranking = useMemo(() => rankSetsOnPlatform(REAL_CASE, 'dianping', tweaks), [tweaks]);
   const dealRows = cross?.rows.filter((r) => r.kind === 'deal') ?? [];
@@ -20,14 +20,15 @@ function RealCase() {
   const pickSwing = useMemo(() => {
     const d = REAL_CASE.deals[0];
     const claims = storeClaims(REAL_CASE);
-    const hi = auditDeal(d, REAL_CASE.menu, { picks: {}, prices: {} }, claims);
+    const confirmed = realCaseInitialTweaks().prices;
+    const hi = auditDeal(d, REAL_CASE.menu, { picks: {}, prices: confirmed }, claims);
     const picks: Record<string, string[]> = {};
     hi.groups.forEach((g) => {
       if (g.group.pick >= g.group.options.length) return;
       const known = g.options.filter((o) => o.lineValue !== null).sort((a, b) => a.lineValue! - b.lineValue!);
       picks[`${d.id}#${g.index}`] = known.slice(0, g.group.pick).map((o) => o.option.name);
     });
-    const lo = auditDeal(d, REAL_CASE.menu, { picks, prices: {} }, claims);
+    const lo = auditDeal(d, REAL_CASE.menu, { picks, prices: confirmed }, claims);
     return Math.round((hi.realValue - lo.realValue) * 100) / 100;
   }, []);
 
