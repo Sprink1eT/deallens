@@ -1,5 +1,7 @@
-# 团购照妖镜 DealLens（deallens-v3）
+# 团购照妖镜 DealLens（deallens-v4）
 
+> v4：真实案例补齐 7 道套餐专供菜的确认价，打开页面所有套餐都有结论。
+>
 > v3：在 v2 浏览器本地 OCR 的基础上，并入协作者 SadCat18 的改进：**手动录入菜价表**、去掉服务端识图接口（纯静态站点）。版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 2026 Qoder 高校创造力大赛 · LifeHack 赛道作品。

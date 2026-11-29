@@ -1,4 +1,5 @@
-import type { DealGroup, Store } from '../types';
+import type { DealGroup, Store, UserTweaks } from '../types';
+import { applyPriceToAll } from '../engine/compare';
 
 /**
  * 真实案例：长春某烤鸭店（店名部分打码）。
@@ -408,3 +409,26 @@ export const REAL_CASE: Store = {
     },
   ],
 };
+
+/**
+ * 套餐专供菜的确认价（2026-11-29，作者提供）。
+ * 这几道菜商家点餐小程序里没有，原来打开页面会显示“待补价”；
+ * 现在作为真实案例的默认补价，效果等同于用户在“补价”面板里确认了这些价格，用户仍可修改。
+ */
+export const REAL_CASE_CONFIRMED_PRICES: Record<string, number> = {
+  京味小食双拼: 48,
+  鲜时焗海鲈鱼: 79,
+  湘味炒杂菌: 45,
+  老虎菜拌黑豆丝: 25,
+  野山樱桃汁: 29,
+  京味小食拼盘: 48,
+  葱油蒸东海半野生黄鱼: 85,
+};
+
+/** 把确认价套到真实案例所有套餐的同名菜上，作为页面初始状态 */
+export function realCaseInitialTweaks(): UserTweaks {
+  return Object.entries(REAL_CASE_CONFIRMED_PRICES).reduce<UserTweaks>(
+    (t, [name, price]) => applyPriceToAll(REAL_CASE, t, name, price),
+    { picks: {}, prices: {} },
+  );
+}
