@@ -129,3 +129,10 @@ curl -s https://deallens-kt06v9ntlua.qoder.zone/ | grep -i "og:image"
 说明：部署冻结时（00:54）`dist/` 是 v5 main 的构建产物；之后工作区出现的第二轮未提交改动（`shareText` 等）与 01:00 的重建 `dist/` 均未进入本次提交与发布。本次分支只提交本文件，未改业务代码。
 
 补充（2026-11-30 01:05）：本次验收后，第二轮分享文案（PR #10）已合并并重新发布到同一站点，当前线上构建包含 v5 + 分享文案。已对当前线上重跑同一套验收脚本，a–h 仍全部通过；本页截图与 `验收截图/v5-acceptance.json` 已按当前线上复跑更新（首屏耗时约 9 秒，示例识别约 17 秒）。
+### 复制群聊文案（share-text）发布信息
+
+- 站点地址：<https://deallens-kt06v9ntlua.qoder.zone>（原站点更新，未新建）
+- 发布内容：PR #10 合并（`0a0e4ad`）后重新 `npm run build`，用 `/sites` 重发同一 Project/Site 的 `dist/`（纯静态、`spa: true`、无 Functions、无 Secrets）。
+- 线上验收：首页引用新的 `index-BmS2j1MC.js`；390px 宽打开 `/#/app/demo` 跑完识别，在“拆一单”点“复制群聊文案”得到 5 行文案（末行为 `https://deallens-kt06v9ntlua.qoder.zone/#/app`），按钮显示“已复制 ✓”，页面无横向滚动；`crossOriginIsolated === true`（首次打开自动刷新一次）。
+- 验收截图：`docs/qa/share-text-390.png`、`docs/qa/share-text-1440.png`、`docs/qa/share-text-fallback.png`。
+
