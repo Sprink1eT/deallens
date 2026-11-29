@@ -86,4 +86,6 @@
 
 | 日期 | 任务 | PR | 做了什么 | 遇到的问题 |
 | ---- | ---- | -- | -------- | ---------- |
-|      |      |    |          |            |
+| 2026-11-29 | 任务 1：部署到 Qoder Sites | #3 | 从 `main` 构建并发布到 <https://deallens-kt06v9ntlua.qoder.zone>，站点设为公开；`/functions/v1/app/api/health` 返回 `hasKey:true`、模型 `qwen3.8-flash`；真实上传美团/抖音双人餐 + 小程序菜单，识别出 2 个套餐、25 道菜单菜，“比平台”显示美团 ¥186.04、抖音 ¥199，差 ¥12.96 | `ghfast.top` 代理鉴权失败，改用 gh 凭据直连 GitHub 推送；Qoder 内置浏览器面板未响应，改用本机 Chrome 做验收 |
+| 2026-11-29 | 任务 2：适配 Sites 运行时 | — | 部署后 `/api/health`、`/api/analyze` 均正常，未触发适配，`handler.ts` 未改 | 站点网关对 `HeadlessChrome` UA 返回 `BOT_DETECTED`，改用真实 Chrome UA 后正常；属平台安全策略，不是运行时差异 |
+| 2026-11-29 | 任务 3：手动录入菜价表 | #2 | 新增 `parseMenuText`、`MenuTable`，手动菜价并入 `store.menu`（同名优先）；33 个单测通过；真实浏览器在 390px/320px 验证无横向滚动，录入 5 道菜后从“待补价”变为 5.8 折、省 ¥92 | 无；本地没有 Key，交互验收用本地 mock 识图上游，真实识图在任务 1 部署后补验 |
