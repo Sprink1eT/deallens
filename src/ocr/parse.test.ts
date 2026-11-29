@@ -175,3 +175,28 @@ describe('真实截图：小程序菜单和店铺页', () => {
     expect(r.deal).toBeNull();
   });
 });
+
+describe('喜茶（饮品，N 选 M 套餐 + 卡片式菜单）', () => {
+  it('“10选2”的套餐标题较长也能认出，按 2 件算', () => {
+    for (const name of ['heytea-deal-meituan', 'heytea-deal-douyin']) {
+      const r = parseOcrPage(fixture(name));
+      expect(r.kind).toBe('deal');
+      expect(r.deal!.groups).toHaveLength(1);
+      expect(r.deal!.groups[0]).toMatchObject({ title: '下午茶随心搭', pick: 2 });
+      expect(r.deal!.groups[0].options).toHaveLength(10);
+    }
+    expect(parseOcrPage(fixture('heytea-deal-meituan')).deal!.payPrice).toBe(28.8);
+    expect(parseOcrPage(fixture('heytea-deal-douyin')).deal!.payPrice).toBe(33.8);
+  });
+
+  it('卡片式菜单：菜名在卡片顶部、价格在底部，中间隔着标签和介绍', () => {
+    const r = parseOcrPage(fixture('heytea-menu'));
+    expect(r.kind).toBe('menu');
+    const m = Object.fromEntries(r.menu.map((d) => [d.name, d.price]));
+    expect(m['金凤茶酥(盒装)']).toBe(18.8);
+    expect(m['茉莉绿妍蝴蝶酥(盒装)']).toBe(20.8);
+    expect(m['芋泥波波牛乳茶2018']).toBe(25);
+    expect(m['去火*纤体瓶(首创)']).toBe(19);
+    expect(r.menu).toHaveLength(11);
+  });
+});

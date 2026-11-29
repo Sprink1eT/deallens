@@ -196,3 +196,26 @@ label:focus-within {
 .no-scrollbar {
   scrollbar-width: none;
 }
+
+/* 模型下载进度条：朱红到琥珀的渐变 + 缓慢流光 */
+.progress-fill {
+  background: linear-gradient(90deg, var(--color-red), var(--color-amber));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgba(255, 250, 240, 0.55) 50%, transparent 80%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -50% 0;
+    }
+  }
+}

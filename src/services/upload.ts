@@ -103,7 +103,8 @@ export function buildStoreFromUploads(items: UploadItem[]): Store {
         item.platformOverride ?? (r.platform && r.platform !== 'miniapp' ? r.platform : 'meituan');
       const dishes = dishSet(r.deal);
       let match = setSignatures.find(
-        (s) => s.servings === r.deal!.servingsMin && jaccard(s.dishes, dishes) >= 0.6,
+        // 人数没认出来（0）时不拿人数做区分，只看菜品是否一致
+        (s) => (s.servings === r.deal!.servingsMin || !s.servings || !r.deal!.servingsMin) && jaccard(s.dishes, dishes) >= 0.6,
       );
       if (!match) {
         match = { key: `set-${setSignatures.length + 1}`, dishes, servings: r.deal.servingsMin };

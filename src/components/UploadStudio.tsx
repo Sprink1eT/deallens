@@ -1,35 +1,74 @@
-import { AlertCircle, CheckCircle2, ImagePlus, Loader2, RotateCcw, ScanLine, X } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, ImagePlus, Loader2, RotateCcw, ScanLine, Sparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MenuDish, Platform, UserTweaks } from '../types';
 import { PLATFORMS, PLATFORM_META } from '../types';
 import { analyzeFileLocal, buildStoreFromUploads, MAX_FILES, runWithLimit, type UploadItem } from '../services/upload';
 import { normalizeName } from '../engine/compare';
 import { warmupOcr } from '../ocr/client';
+import { loadSampleFiles, SAMPLE_SHOTS, SAMPLE_STORE } from '../data/samples';
 import { MenuTable } from './MenuTable';
+import { ModelStatus } from './ModelStatus';
 import { OcrReview } from './OcrReview';
 import { StoreReport } from './StoreReport';
 
 const KIND_LABEL = { deal: '团购页', menu: '小程序菜单', store: '店铺页', other: '没认出来' } as const;
 
-export function UploadStudio() {
+export function UploadStudio({ autoSample = false }: { autoSample?: boolean }) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [running, setRunning] = useState(false);
   const [tweaks, setTweaks] = useState<UserTweaks>({ picks: {}, prices: {} });
   const [manualMenu, setManualMenu] = useState<MenuDish[]>([]);
   const [notice, setNotice] = useState('');
+  const [loadingSamples, setLoadingSamples] = useState(false);
+  const [isSample, setIsSample] = useState(false);
+  const [startedAt, setStartedAt] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  const toItems = (files: File[]): UploadItem[] =>
+    files.map((file, i) => ({ id: `${Date.now()}-${i}`, file, preview: URL.createObjectURL(file), status: 'waiting' as const }));
+
+  /** 没有截图的人（比如评委）一键用示例截图（喜茶）走完整流程 */
+  const trySamples = async () => {
+    setLoadingSamples(true);
+    setNotice('');
+    warmupOcr().catch(() => undefined);
+    try {
+      const files = await loadSampleFiles();
+      items.forEach((x) => URL.revokeObjectURL(x.preview));
+      const next = toItems(files);
+      setItems(next);
+      setManualMenu([]);
+      setIsSample(true);
+      setLoadingSamples(false);
+      await run(next);
+      requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : '示例截图加载失败');
+      setLoadingSamples(false);
+    }
+  };
+
+  // 从展示页“用示例直接体验”进来时，自动开始
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoSample || autoStarted.current) return;
+    autoStarted.current = true;
+    void trySamples();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSample]);
 
   const addFiles = (files: FileList | File[]) => {
     const imgs = Array.from(files).filter((f) => f.type.startsWith('image/'));
-    const room = MAX_FILES - items.length;
+    if (isSample) {
+      items.forEach((x) => URL.revokeObjectURL(x.preview));
+      setItems([]);
+      setIsSample(false);
+    }
+    const room = MAX_FILES - (isSample ? 0 : items.length);
     if (imgs.length > room) setNotice(`最多 ${MAX_FILES} 张，多出来的 ${imgs.length - room} 张没有加进来。`);
     else setNotice('');
-    const next = imgs.slice(0, Math.max(0, room)).map((file, i) => ({
-      id: `${Date.now()}-${i}`,
-      file,
-      preview: URL.createObjectURL(file),
-      status: 'waiting' as const,
-    }));
+    const next = toItems(imgs.slice(0, Math.max(0, room)));
     setItems((prev) => [...prev, ...next]);
     // 选好图就开始在后台下载识别模型，点“开始识别”时少等一会儿
     if (next.length) warmupOcr().catch(() => undefined);
@@ -38,10 +77,11 @@ export function UploadStudio() {
   const update = (id: string, patch: Partial<UploadItem>) =>
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)));
 
-  const run = async () => {
+  const run = async (list: UploadItem[] = items) => {
     setRunning(true);
+    setStartedAt(Date.now());
     setTweaks({ picks: {}, prices: {} });
-    const todo = items.filter((i) => i.status !== 'done');
+    const todo = list.filter((i) => i.status !== 'done');
     // 本地识别一张一张来（识别本身已经用了多线程）
     await runWithLimit(todo, 1, async (item) => {
       update(item.id, { status: 'reading', message: undefined, progress: '准备中' });
@@ -113,6 +153,23 @@ export function UploadStudio() {
           />
         </div>
 
+        {items.length === 0 && (
+          <div className="mt-4 flex flex-col items-center gap-2 border-t border-dashed border-line-2 pt-4 sm:flex-row sm:justify-between">
+            <p className="text-sm text-ink-2">手边没有团购截图？用一家喜茶的 {SAMPLE_SHOTS.length} 张真实截图（美团、抖音团购页 + 小程序菜单）走一遍完整流程。</p>
+            <button
+              type="button"
+              onClick={trySamples}
+              disabled={loadingSamples || running}
+              className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full border-2 border-red px-5 py-2.5 font-semibold text-red transition hover:bg-red hover:text-[#fff6e6] disabled:opacity-50 sm:w-auto"
+            >
+              {loadingSamples ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
+              {loadingSamples ? '正在取示例截图…' : '用示例截图试试'}
+            </button>
+          </div>
+        )}
+
+        <ModelStatus className="mt-4" />
+
         {notice && <p className="mt-3 text-sm text-red">{notice}</p>}
 
         {items.length > 0 && (
@@ -181,12 +238,14 @@ export function UploadStudio() {
             <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
               <button
                 type="button"
-                onClick={run}
+                onClick={() => run()}
                 disabled={running || !pending}
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-red px-6 py-3 font-semibold text-[#fff6e6] shadow-lift transition hover:bg-red-deep disabled:opacity-40"
               >
                 {running ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <ScanLine className="size-5" aria-hidden />}
-                {running ? '正在本地识别，每张大约 5~20 秒' : failed.length ? `重试失败的 ${failed.length} 张` : `开始识别 ${items.length} 张`}
+                {running
+                  ? `正在本地识别 ${doneCount}/${items.length}，团购页约 5 秒、长菜单约 20 秒`
+                  : failed.length ? `重试失败的 ${failed.length} 张` : `开始识别 ${items.length} 张`}
               </button>
               {!running && (
                 <button
@@ -196,6 +255,7 @@ export function UploadStudio() {
                     setItems([]);
                     setTweaks({ picks: {}, prices: {} });
                     setManualMenu([]);
+                    setIsSample(false);
                   }}
                   className="inline-flex items-center justify-center gap-1.5 text-sm text-ink-2 hover:text-ink"
                 >
@@ -203,12 +263,18 @@ export function UploadStudio() {
                 </button>
               )}
             </div>
+            {isSample && (
+              <p className="mt-3 text-xs text-ink-3">
+                正在用示例截图（{SAMPLE_STORE}：{SAMPLE_SHOTS.map((x) => x.label).join('、')}）。识别完可以直接改价、换选法；想照自己的团购，点“选择截图”即可替换。
+              </p>
+            )}
+            {running && startedAt > 0 && <Elapsed since={startedAt} />}
           </>
         )}
       </div>
 
       {doneCount > 0 && !running && (
-        <div className="mt-8">
+        <div ref={resultRef} className="mt-8 scroll-mt-20">
           <div className="mb-5 flex flex-wrap items-center gap-2 text-sm text-ink-2">
             <span className="font-serif text-xl font-black text-ink">{store.name}</span>
             <span>
@@ -216,7 +282,7 @@ export function UploadStudio() {
               {manualCount > 0 && `，手动录入 ${manualCount} 道`}
             </span>
           </div>
-          <OcrReview items={items} onChange={update} />
+          <OcrReview items={items} onChange={update} defaultOpen={isSample ? false : undefined} />
           <div className="mb-4">
             <MenuTable dishes={manualMenu} onChange={setManualMenu} defaultCollapsed={ocrMenuCount > 0} />
           </div>
@@ -230,5 +296,18 @@ export function UploadStudio() {
         </div>
       )}
     </div>
+  );
+}
+
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <p className="mt-2 text-xs text-ink-3" aria-live="off">
+      已用 <span className="num">{Math.round((now - since) / 1000)}</span> 秒 · 识别全部在你的浏览器里进行，页面别关
+    </p>
   );
 }
