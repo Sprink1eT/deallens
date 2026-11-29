@@ -1,10 +1,11 @@
 import type { Deal, MenuDish, Platform, Store } from '../types';
 import { normalizeName } from '../engine/compare';
+import { parseOcrResult } from '../engine/parseOcr';
+import { createWorker, type Worker } from 'tesseract.js';
 
-export const API_BASE: string = import.meta.env.VITE_API_BASE ?? '/functions/v1/app';
 export const MAX_FILES = 9;
 
-/** 识图接口返回的单张截图结果（与 functions/analyze.ts 的 ScreenshotResult 一致） */
+/** 单张截图的识别结果（由本地 OCR + 规则解析产生） */
 export interface ScreenshotResult {
   kind: 'deal' | 'menu' | 'store' | 'other';
   platform: Platform | 'miniapp' | null;
@@ -33,8 +34,8 @@ function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('图片读不出来'));
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片读不出来')); };
     img.src = url;
   });
 }
@@ -65,21 +66,45 @@ export async function sliceScreenshot(file: File): Promise<string[]> {
   return out;
 }
 
-export async function analyzeFile(file: File): Promise<ScreenshotResult> {
-  const segments = await sliceScreenshot(file);
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE}/api/analyze`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ segments, fileName: file.name }),
+/* ------------------------------------------------------------------ */
+/* 本地 OCR：worker 只创建一次并复用，语言包从 public/tessdata 加载    */
+/* ------------------------------------------------------------------ */
+
+let ocrWorkerPromise: Promise<Worker> | null = null;
+
+function getOcrWorker(): Promise<Worker> {
+  if (!ocrWorkerPromise) {
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+    ocrWorkerPromise = createWorker('chi_sim', 1, {
+      langPath: `${base}/tessdata`,
+      workerPath: `${base}/tessdata/worker.min.js`,
+      corePath: `${base}/tessdata/core`,
+      workerBlobURL: false,
+      gzip: true,
+      logger: () => {},
+    }).catch((err) => {
+      ocrWorkerPromise = null; // 失败后允许重试
+      throw err;
     });
-  } catch {
-    throw new Error('连不上识图服务，检查一下网络。');
   }
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data?.ok) throw new Error(data?.message || `识图失败（${res.status}）`);
-  return data.result as ScreenshotResult;
+  return ocrWorkerPromise;
+}
+
+export async function analyzeFile(file: File, onProgress?: (msg: string) => void): Promise<ScreenshotResult> {
+  try {
+    onProgress?.('正在加载本地识别引擎…');
+    const worker = await getOcrWorker();
+    const segments = await sliceScreenshot(file);
+    const parts: string[] = [];
+    for (let i = 0; i < segments.length; i++) {
+      onProgress?.(segments.length > 1 ? `正在认字 ${i + 1}/${segments.length}…` : '正在认字…');
+      const { data } = await worker.recognize(segments[i]);
+      if (data.text.trim()) parts.push(data.text);
+    }
+    return parseOcrResult(parts.join('\n'), file.name);
+  } catch (err) {
+    throw new Error(err instanceof Error ? `本地识别失败：${err.message}` : '本地识别失败');
+  }
 }
 
 /** 最多同时识别 3 张 */

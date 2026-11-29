@@ -53,7 +53,7 @@ export function Seal({ level, size = 64, animate = false }: { level: VerdictLeve
 
 export const SOURCE_META: Record<PriceSource, { label: string; className: string }> = {
   menu: { label: '小程序实价', className: 'bg-green-soft text-green' },
-  user: { label: '你补的价', className: 'bg-amber-soft text-[#8a5a12]' },
+  user: { label: '你录入的价', className: 'bg-amber-soft text-[#8a5a12]' },
   claimed: { label: '团购页标价', className: 'bg-paper-2 text-ink-2' },
   free: { label: '凑数项', className: 'bg-red-soft text-red-deep' },
   unknown: { label: '待补价', className: 'bg-paper-3 text-ink-2' },

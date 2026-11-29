@@ -116,7 +116,7 @@ export function drawReceipt(audit: DealAudit, store: Store): HTMLCanvasElement {
   ctx.restore();
 
   y += 60;
-  text('AI 只认截图上的字，账是按菜单价一笔笔算的', W / 2, y, `15px ${SANS}`, muted, 'center');
+  text('本地认字，账是按菜单价一笔笔算的', W / 2, y, `15px ${SANS}`, muted, 'center');
   return canvas;
 }
 

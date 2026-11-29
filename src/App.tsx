@@ -88,8 +88,8 @@ const STEPS = [
   },
   {
     icon: ScanText,
-    title: 'AI 只认字',
-    text: '通义千问视觉模型把截图读成菜名、数量和价格，不让它算账。',
+    title: '本地 OCR 认字',
+    text: '浏览器本地 OCR 把截图读成菜名、数量和价格，不联网、不算账。',
   },
   {
     icon: Calculator,
@@ -128,7 +128,7 @@ function HowItWorks() {
             <strong className="text-ink">小程序里没有的菜？</strong>先用团购页的逐项标价顶上，并标成“团购页标价”；连标价都没有的菜，等你补上价格才下结论。
           </p>
           <p>
-            <strong className="text-ink">隐私</strong>：截图只在识别时发给模型，我们不保存；所有计算都在你的浏览器里完成。
+            <strong className="text-ink">隐私</strong>：截图识别与所有计算都在你的浏览器里完成，图片不上传、不经过服务器。
           </p>
         </div>
       </div>

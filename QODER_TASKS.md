@@ -5,7 +5,7 @@
 开始前请先读 `README.md`，并遵守：
 
 - 不要改 `src/engine/compare.ts` 已有函数的计算语义；新增函数可以，但要配单元测试。
-- 不要读取、复制或提交任何 `.csv` / `.env*` 文件。API Key 只在 Sites 的 Secrets 面板里设置。
+- 识图已改为浏览器本地 OCR，不需要 API Key、不需要云函数。不要重新引入任何模型调用或外部识图 API。
 
 ## 协作流程（分支 + PR）
 
@@ -26,32 +26,31 @@
 
 ---
 
-## 任务 1：部署到 Qoder Sites
+## 任务 1：部署静态站点
 
-分支：`qoder/deploy-sites` · PR 标题：`[Qoder] 部署到 Qoder Sites`
+分支：`qoder/deploy-sites` · PR 标题：`[Qoder] 部署静态站点`
 
-从合并后的最新 `main` 部署。部署产生的配置文件（如有）和“过程记录”的更新提交到这个分支，PR 正文附上站点地址和 health 接口返回结果。如果部署完全不需要改文件，也要开一个只更新“过程记录”的 PR。
+从合并后的最新 `main` 部署。项目是纯静态站点（OCR 在浏览器本地跑），**不需要云函数、不需要 Secrets**。
 
-1. `npm install && npm run build`
-2. 用 `/sites` 部署：静态目录 `dist/`，云函数入口 `functions/index.ts`。
-3. 在 Secrets 面板设置 `DASHSCOPE_API_KEY`（由作者本人填写）和 `DASHSCOPE_MODEL=qwen3.8-flash`。
-4. 站点设为公开。
-5. 验收：
-   - 打开 `/functions/v1/app/api/health`，返回 `hasKey: true`；
+1. `npm install && npm test && npm run build`
+2. 用 `/sites` 部署静态目录 `dist/`。
+3. 站点设为公开。
+4. 验收：
    - 首页在电脑和手机浏览器上都能正常显示；
-   - “照我的团购”上传 `测试图片/` 里的美团、抖音双人餐和一张小程序菜单，能出现“比平台”结果。
+   - “照我的团购”上传一张团购截图和一张小程序菜单，本地 OCR 能认出文字并出现比价结果；
+   - 浏览器开发者工具的 Network 面板中，识别过程不出现任何对外 API 请求（`tessdata` 语言包从本站加载属于静态资源）。
 
-## 任务 2：适配识图接口（如部署后遇到问题）
+## 任务 2：改进本地 OCR 解析规则
 
-分支：`qoder/sites-adapter` · PR 标题：`[Qoder] 适配 Sites 运行时`
+分支：`qoder/ocr-rules` · PR 标题：`[Qoder] 改进 OCR 解析`
 
-只在任务 1 部署后确实出问题时才做。PR 正文写清报错现象、原因和改法；合并后重新部署一次并贴上验收结果。
+只在任务 1 验收中发现识别不准时才做。针对不同平台截图的文字排版，调整 `src/engine/parseOcr.ts` 的规则，并补充 `src/engine/parseOcr.test.ts` 单元测试。PR 正文写清原始 OCR 文本、改了什么规则、测试输出。
 
-`functions/analyze.ts` 是平台无关的纯 TypeScript，`functions/handler.ts` 负责路由。如果 Sites 运行时有差异（路径前缀、请求体大小、超时），只在 `handler.ts` 里适配，并在下方“过程记录”写明改了什么、为什么。
-
-## 任务 3：新功能「手动录入菜价表」
+## 任务 3：新功能「手动录入菜价表」（已实现）
 
 分支：`qoder/manual-menu` · PR 标题：`[Qoder] 手动录入菜价表`
+
+**状态：已实现**，对应 `src/engine/parseMenuText.ts`、`src/components/MenuTable.tsx`、`src/components/UploadStudio.tsx`；单元测试在 `src/engine/parseMenuText.test.ts`。下列要求作为验收基准保留。
 
 可以和任务 1 并行，从最新 `main` 拉分支。PR 正文附上单元测试输出和手机宽度下的截图。
 

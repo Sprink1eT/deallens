@@ -1,57 +1,96 @@
-# 团购照妖镜 DealLens（deallens-v1）
+# 团购照妖镜 DealLens
 
-2026 Qoder 高校创造力大赛 · LifeHack 赛道作品。
+把团购截图和商家小程序的菜单截图丢进来，算出团购的**真实折扣**——不是看平台标的"原价"，而是逐项对照同样的菜在小程序里单点要花多少钱。
 
-把美团、大众点评、抖音、抖省省的团购截图丢进来，对照商家点餐小程序里的真实菜价，算出团购的**真实折扣**，并回答两个聚餐前最常问的问题：
+回答两个聚餐前的问题：
 
-- **比平台**：同一个套餐，哪个平台最便宜？
-- **比套餐**：同一个平台的几个套餐，哪个最值？
+- **比平台**：同一个套餐，美团 / 大众点评 / 抖音 / 抖省省谁最便宜
+- **比套餐**：同一平台上几个套餐，哪个最值
 
-## 设计原则
+**全程在浏览器本地完成**：截图不上传、不经过服务器，不调用任何在线识别服务。
 
-1. **AI 只认字，不算账。** 通义千问视觉模型把截图读成 JSON（菜名、数量、价格、优惠），所有计算由 `src/engine/compare.ts` 里的确定性规则完成，有单元测试兜底。
-2. **价格来源可追溯。** 每道菜标明价格来自：小程序实价 / 你填的价 / 团购页标价 / 凑数项 / 待补价。查不到的菜不瞎猜，先请用户确认。
-3. **对用户有利的默认值。** “N 选 1”默认按最贵的选法计算，用户可以点菜名换成自己想吃的。
-
-## 目录
-
-```
-functions/            Qoder Sites 云函数（Deno）
-  index.ts            入口：Deno.serve(handler)
-  handler.ts          路由：/api/health、/api/analyze
-  analyze.ts          调用百炼 qwen3.8-flash，归一化识别结果
-src/
-  engine/compare.ts   计算引擎（真实折扣、比平台、比套餐、补价问题）
-  engine/*.test.ts    引擎单元测试
-  data/realCase.ts    真实案例（长春某烤鸭店，店名已部分隐去）
-  data/demoStore.ts   首屏虚构示例
-  services/upload.ts  截图切片、并发识别、合并成一家店
-  components/         页面组件
-  utils/receipt.ts    生成“决策小票”图片
-scripts/subset-fonts.py  字体分片裁剪
-```
-
-## 本地开发
+## 快速开始
 
 ```bash
 npm install
-cp .env.example .env.local   # 填入你自己的 DASHSCOPE_API_KEY，只在本机使用
-npm run dev                  # http://localhost:5173 ，/functions/v1/app 由 vite 插件本地代理到同一份 handler
-npm test                     # 引擎单元测试
-npm run build                # 类型检查 + 打包到 dist/
+npm run dev      # 打开 http://localhost:5173
 ```
 
-没有 Key 也能开发：首屏示例和真实案例都是本地数据，只有“照我的团购”识图需要 Key。
+无需 API Key、无需后端、无需配置。
 
-## 部署到 Qoder Sites
+```bash
+npm test         # 运行全部单元测试
+npm run build    # 类型检查 + 打包到 dist/
+```
 
-- 静态文件：`dist/`（先 `npm run build`）
-- 云函数入口：`functions/index.ts`，公开路径前缀 `/functions/v1/app`
-- Secrets：`DASHSCOPE_API_KEY`（必填）、`DASHSCOPE_MODEL=qwen3.8-flash`（可选）
-- 部署后访问 `/functions/v1/app/api/health`，应返回 `{"ok":true,"hasKey":true,...}`
+## 怎么用
 
-**API Key 只放在 Qoder Sites 的 Secrets 里**，不要写进代码、不要提交、不要贴进对话。仓库的 `.gitignore` 已经忽略 `.env*` 和 `*.csv`。
+1. 点"照我的团购"，上传团购套餐详情页截图；如果有商家点餐小程序的菜单页，一起上传（最多 9 张，长截图可以）。
+2. 点"开始识别"。每张图在浏览器里用本地 OCR 认字，再按规则解析成菜名、数量、价格。
+3. 识别结果可以手动修正：
+   - 平台不对 → 点每张缩略图下方的下拉框改；
+   - 没有小程序菜单 → 用"手动录入菜价表"直接把菜价打成文字；
+   - 某个菜查不到价 → 在"补价"面板里确认或填写。
+4. 看三个结果：**比平台**（横向比价）、**比套餐**（纵向排名）、**拆一单**（逐项对照），可下载"决策小票"图片。
+
+## 它怎么算
+
+核心公式：
+
+```
+真实折扣 = 团购到手价 ÷ 选中菜品按小程序单点价合计的钱
+```
+
+设计上有三条原则：
+
+- **只认字，不算账。** OCR 只负责把截图读成文字，`src/engine/parseOcr.ts` 按规则解析成结构化数据；所有金额计算在 `src/engine/compare.ts` 里用确定性代码完成，有单元测试覆盖。
+- **价格来源可追溯。** 每道菜标明价格来自：小程序实价 / 你录入的价 / 团购页标价 / 凑数项（纸巾湿巾等记 0）/ 待补价。查不到的菜不瞎猜，先请你确认。
+- **对用户有利的默认值。** "N 选 1"默认按最贵的选法算，可以点菜名换成自己想吃的。
+
+## 页面首次展示的内容
+
+- 首屏是一家虚构示例店，集中演示常见的注水手法（虚构示例，不影响真实计算）；
+- "真实案例"是一家长春烤鸭店在四个平台的实拍快照（店名已部分打码，价格为当天数据），用来直接体验完整功能。不上传任何截图也能看。
+
+## 目录结构
+
+```
+src/
+  engine/
+    parseOcr.ts           OCR 文字 → 结构化截图结果（规则解析）
+    parseOcr.test.ts
+    parseMenuText.ts      手输菜价文本 → 菜品列表
+    parseMenuText.test.ts
+    compare.ts            计算引擎：真实折扣、比平台、比套餐、补价
+    compare.test.ts
+  services/upload.ts      截图切片、本地 OCR、并发识别、多图合并
+  components/             页面组件（含 MenuTable 手动录入面板）
+  data/                   真实案例与虚构示例数据
+  utils/receipt.ts        生成决策小票图片
+  types.ts                共享类型定义
+public/tessdata/          本地中文 OCR 语言包与运行文件
+scripts/subset-fonts.py   字体分片裁剪脚本
+```
+
+## 技术栈
+
+React 19 + TypeScript + Vite 6 + Tailwind CSS 4。OCR 用 tesseract.js，在浏览器 Web Worker 里运行，语言包和 wasm 文件随站点一起部署。
+
+## 部署
+
+纯静态站点。`npm run build` 后把 `dist/` 放到任意静态托管即可，无需云函数、无需环境变量。
 
 ## 隐私
 
-截图只在识别时发给百炼模型，服务端不落盘；所有计算在浏览器里完成。
+截图识别与价格计算都在浏览器本地完成，图片不上传、不经过任何服务器。OCR 运行所需的文件（语言包、worker、wasm）全部随站点一起部署，运行时不向外部请求资源。
+
+## 识别不准怎么办
+
+本地 OCR + 规则解析能覆盖常见排版，但不理解复杂版式。遇到认错时：
+
+- **平台错**：点缩略图下方的下拉框手动改；
+- **菜价错**：在"补价"面板或"拆一单"里直接改；
+- **没认出菜**：用"手动录入菜价表"，每行写一道菜，支持空格、逗号、冒号、`¥` 前缀、`元` 后缀；同名菜以手动录入为准；
+- **分组乱**：版式特殊时套餐内容可能被合并成一组，用补价功能逐项确认即可。
+
+要改进解析规则，改 `src/engine/parseOcr.ts` 的清洗与匹配逻辑，并在 `src/engine/parseOcr.test.ts` 里补上对应的 OCR 文本样例。

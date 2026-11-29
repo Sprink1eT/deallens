@@ -130,7 +130,7 @@ function priceOption(
       key,
       unitPrice: dish.price,
       lineValue: round2(dish.price * qty),
-      source: 'menu',
+      source: dish.isManual ? 'user' : 'menu',
       matchedName: dish.name,
       isPadding: false,
     };

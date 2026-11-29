@@ -17,6 +17,8 @@ export interface MenuDish {
   unit?: string;
   /** “39起”这类起步价 */
   isFrom?: boolean;
+  /** 用户手动录入的菜价（与 OCR 识别价区分来源标签） */
+  isManual?: boolean;
 }
 
 /** 套餐里的一项。claimedPrice 是团购页给这项标的价格（很多平台标 ¥0，只给总零售价）。 */
@@ -71,7 +73,7 @@ export interface Store {
   menu: MenuDish[];
   deals: Deal[];
   vouchers: Voucher[];
-  /** 识图时大模型给出的参考价（菜名 → 单价），只作为补价输入框的默认值 */
+  /** OCR 规则识别出的参考价（菜名 → 单价），只作为补价输入框的默认值 */
   estimates?: Record<string, number>;
 }
 

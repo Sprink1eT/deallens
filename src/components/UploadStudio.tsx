@@ -1,9 +1,11 @@
 import { AlertCircle, CheckCircle2, ImagePlus, Loader2, RotateCcw, ScanLine, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import type { Platform, UserTweaks } from '../types';
+import type { MenuDish, Platform, UserTweaks } from '../types';
 import { PLATFORMS, PLATFORM_META } from '../types';
 import { analyzeFile, buildStoreFromUploads, MAX_FILES, runWithLimit, type UploadItem } from '../services/upload';
+import { normalizeName } from '../engine/compare';
 import { StoreReport } from './StoreReport';
+import { MenuTable } from './MenuTable';
 
 const KIND_LABEL = { deal: '团购页', menu: '小程序菜单', store: '店铺页', other: '没认出来' } as const;
 
@@ -11,6 +13,7 @@ export function UploadStudio() {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [running, setRunning] = useState(false);
   const [tweaks, setTweaks] = useState<UserTweaks>({ picks: {}, prices: {} });
+  const [manualMenu, setManualMenu] = useState<MenuDish[]>([]);
   const [notice, setNotice] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -36,9 +39,9 @@ export function UploadStudio() {
     setTweaks({ picks: {}, prices: {} });
     const todo = items.filter((i) => i.status !== 'done');
     await runWithLimit(todo, 3, async (item) => {
-      update(item.id, { status: 'reading', message: undefined });
+      update(item.id, { status: 'reading', message: '正在准备…' });
       try {
-        const result = await analyzeFile(item.file);
+        const result = await analyzeFile(item.file, (msg) => update(item.id, { message: msg }));
         update(item.id, { status: 'done', result });
       } catch (e) {
         update(item.id, { status: 'failed', message: e instanceof Error ? e.message : '识别失败' });
@@ -47,7 +50,14 @@ export function UploadStudio() {
     setRunning(false);
   };
 
-  const store = useMemo(() => buildStoreFromUploads(items), [items]);
+  const store = useMemo(() => {
+    const base = buildStoreFromUploads(items);
+    if (!manualMenu.length) return base;
+    // 同名（归一化后）手动录入覆盖 OCR 识别价
+    const manualKeys = new Map(manualMenu.map((d) => [normalizeName(d.name), d]));
+    const merged = base.menu.filter((d) => !manualKeys.has(normalizeName(d.name)));
+    return { ...base, menu: [...merged, ...manualMenu] };
+  }, [items, manualMenu]);
   const doneCount = items.filter((i) => i.status === 'done').length;
   const failed = items.filter((i) => i.status === 'failed');
   const dealCount = store.deals.length;
@@ -148,7 +158,7 @@ export function UploadStudio() {
                     ) : it.status === 'failed' ? (
                       <span className="text-red">{it.message}</span>
                     ) : it.status === 'reading' ? (
-                      '正在认字…'
+                      it.message || '正在认字…'
                     ) : (
                       '等待识别'
                     )}
@@ -173,6 +183,7 @@ export function UploadStudio() {
                   onClick={() => {
                     setItems([]);
                     setTweaks({ picks: {}, prices: {} });
+                    setManualMenu([]);
                   }}
                   className="inline-flex items-center justify-center gap-1.5 text-sm text-ink-2 hover:text-ink"
                 >
@@ -191,6 +202,13 @@ export function UploadStudio() {
             <span>
               认出 {dealCount} 个团购套餐{menuCount > 0 ? `、${menuCount} 道小程序菜` : '，没有小程序菜单'}
             </span>
+          </div>
+          <div className="mb-4">
+            <MenuTable
+              dishes={manualMenu}
+              onChange={setManualMenu}
+              defaultCollapsed={menuCount > 0 || manualMenu.length > 0}
+            />
           </div>
           {dealCount === 0 ? (
             <p className="rounded-xl border border-line bg-card px-4 py-4 text-ink-2">
