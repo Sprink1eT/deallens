@@ -1,5 +1,8 @@
 import type { Deal, MenuDish, Platform, Store } from '../types';
 import { normalizeName } from '../engine/compare';
+import { ocrImage } from '../ocr/client';
+import { parseOcrPage } from '../ocr/parse';
+import type { OcrProgress } from '../ocr/types';
 
 export const API_BASE: string = import.meta.env.VITE_API_BASE ?? '/functions/v1/app';
 export const MAX_FILES = 9;
@@ -20,7 +23,11 @@ export interface UploadItem {
   preview: string;
   status: 'waiting' | 'reading' | 'done' | 'failed';
   message?: string;
+  /** 识别进度（给界面显示） */
+  progress?: string;
   result?: ScreenshotResult;
+  /** 本地识别时，解析层给出的需要用户核对的地方 */
+  warnings?: string[];
   /** 用户手动改过的平台 */
   platformOverride?: Platform;
 }
@@ -65,7 +72,31 @@ export async function sliceScreenshot(file: File): Promise<string[]> {
   return out;
 }
 
-export async function analyzeFile(file: File): Promise<ScreenshotResult> {
+/* ------------------------------------------------------------------ */
+/* 默认：在浏览器里本地识别（PP-OCRv6 + 规则解析），截图不出浏览器        */
+/* ------------------------------------------------------------------ */
+
+function progressText(p: OcrProgress): string {
+  if (p.stage === 'load') return `首次加载识别模型 ${Math.round((p.done / p.total) * 100)}%`;
+  if (p.stage === 'detect') return `找文字 ${p.done + 1}/${p.total}`;
+  return `认字 ${Math.min(p.done + 8, p.total)}/${p.total}`;
+}
+
+export async function analyzeFileLocal(
+  file: File,
+  onProgress?: (text: string) => void,
+): Promise<{ result: ScreenshotResult; warnings: string[] }> {
+  const page = await ocrImage(file, (p) => onProgress?.(progressText(p)));
+  const { warnings, platformGuessed: _guessed, ...result } = parseOcrPage(page, file.name);
+  void _guessed;
+  return { result, warnings };
+}
+
+/* ------------------------------------------------------------------ */
+/* 备用：服务端多模态大模型识别（需要 API Key，作为以后的增强选项保留）  */
+/* ------------------------------------------------------------------ */
+
+export async function analyzeFileCloud(file: File): Promise<ScreenshotResult> {
   const segments = await sliceScreenshot(file);
   let res: Response;
   try {

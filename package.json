@@ -1,7 +1,7 @@
 {
-  "name": "deallens-v1",
+  "name": "deallens-v2",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "团购照妖镜 · 一张图看穿团购真实折扣（2026 Qoder 高校创造力大赛 LifeHack 赛道）",
   "scripts": {
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
+    "onnxruntime-web": "^1.23.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
