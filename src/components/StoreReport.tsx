@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
-import { Download, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Copy, Download, X } from 'lucide-react';
 import type { Platform, Store, UserTweaks } from '../types';
 import { PLATFORM_META } from '../types';
 import {
@@ -16,6 +16,7 @@ import { SetRanking } from './SetRanking';
 import { DealBreakdown } from './DealBreakdown';
 import { PriceFill } from './PriceFill';
 import { drawReceipt } from '../utils/receipt';
+import { buildShareText } from '../utils/shareText';
 
 type Tab = 'cross' | 'sets' | 'deal';
 
@@ -36,6 +37,9 @@ export function StoreReport({ store, tweaks, onChange, priceFillCollapsed = fals
   const [dealId, setDealId] = useState(store.deals[0]?.id ?? '');
   const panelRef = useRef<HTMLDivElement>(null);
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [manualCopy, setManualCopy] = useState<string | null>(null);
+  const copyTimer = useRef<number | undefined>(undefined);
 
   const cross = useMemo(() => (crossKey ? compareAcrossPlatforms(store, crossKey, tweaks) : null), [store, crossKey, tweaks]);
   const ranking = useMemo(() => (platform ? rankSetsOnPlatform(store, platform, tweaks) : null), [store, platform, tweaks]);
@@ -45,6 +49,33 @@ export function StoreReport({ store, tweaks, onChange, priceFillCollapsed = fals
     () => (selected ? auditDeal(selected, store.menu, effectiveTweaks, storeClaims(store)) : null),
     [selected, store, effectiveTweaks],
   );
+
+  const shareText = useMemo(() => {
+    if (!selected || !audit) return '';
+    return buildShareText({
+      storeName: store.name,
+      setName: selected.setName,
+      audit,
+      platforms: store.deals
+        .filter((d) => d.setKey === selected.setKey)
+        .map((d) => ({ name: PLATFORM_META[d.platform].short, pay: d.payPrice })),
+      origin: window.location.origin,
+    });
+  }, [store, selected, audit]);
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+  const copyShare = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(shareText);
+      setCopied(true);
+      window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setManualCopy(shareText);
+    }
+  };
 
   const openDeal = (id: string) => {
     setDealId(id);
@@ -150,7 +181,22 @@ export function StoreReport({ store, tweaks, onChange, priceFillCollapsed = fals
             ))}
           </div>
           <DealBreakdown store={store} audit={audit} tweaks={effectiveTweaks} onChange={onBreakdownChange} />
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={copyShare}
+              aria-live="polite"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-ink px-4 py-2 text-sm font-semibold text-ink hover:bg-ink hover:text-paper"
+            >
+              {copied ? (
+                '已复制 ✓'
+              ) : (
+                <>
+                  <Copy className="size-4" aria-hidden />
+                  复制群聊文案
+                </>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => setReceiptUrl(drawReceipt(audit, store).toDataURL('image/png'))}
@@ -193,6 +239,36 @@ export function StoreReport({ store, tweaks, onChange, priceFillCollapsed = fals
             >
               <Download className="size-4" aria-hidden /> 下载 PNG
             </a>
+          </div>
+        </div>
+      )}
+      {manualCopy && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="复制群聊文案"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4"
+          onClick={() => setManualCopy(null)}
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-paper p-4" onClick={(e) => e.stopPropagation()}>
+            <p className="font-serif text-lg font-bold text-ink">浏览器不让自动复制</p>
+            <p className="mt-1 text-sm text-ink-2">长按下面这段文字，全选后复制，发到群里。</p>
+            <textarea
+              readOnly
+              autoFocus
+              rows={8}
+              value={manualCopy}
+              aria-label="群聊文案"
+              onFocus={(e) => e.currentTarget.select()}
+              className="mt-3 w-full resize-none rounded-lg border border-line-2 bg-card p-3 text-sm leading-relaxed text-ink"
+            />
+            <button
+              type="button"
+              onClick={() => setManualCopy(null)}
+              className="mt-3 w-full rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-paper"
+            >
+              关闭
+            </button>
           </div>
         </div>
       )}
