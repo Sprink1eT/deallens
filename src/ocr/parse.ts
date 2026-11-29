@@ -380,6 +380,7 @@ function parseDeal(rows: Row[], width: number, warnings: string[]): ScreenshotRe
 
   /* ---------- 套餐名、人数 ---------- */
   let setName = '';
+  let nameBox: OcrBox | null = null;
   let best = 0;
   const NOISE = /¥|已售|半年售|可用|评价|好评|回头客|通用|营业|km|\d分|神券|帮我省|再减|膨胀|分钟前|省了|热销|回购|理由|榜|随时退|有效/;
   for (let i = pay.row + 1; i < headEnd; i++) {
@@ -390,8 +391,26 @@ function parseDeal(rows: Row[], width: number, warnings: string[]): ScreenshotRe
       if (score > best) {
         best = score;
         setName = t;
+        nameBox = b;
       }
     }
+  }
+  // 标题太长被折成两行（“……下午茶随 / 心搭”）：第一行几乎占满整行，下一行左对齐、字号相同、紧挨着
+  if (nameBox && nameBox.x1 > width * 0.8) {
+    const nb = nameBox;
+    const h = hOf(nb);
+    const tail = rows.slice(0, headEnd).flatMap((r) => r.boxes).find(
+      (b) =>
+        b !== nb &&
+        b.y0 > nb.y0 + h * 0.5 &&
+        b.y0 - nb.y1 < h * 0.6 &&
+        Math.abs(b.x0 - nb.x0) < width * 0.03 &&
+        hOf(b) > h * 0.8 &&
+        cleanText(b.text).length <= 12 &&
+        /^[一-鿿·（）()【】、\d-]+$/.test(cleanText(b.text)) &&
+        !NOISE.test(cleanText(b.text)),
+    );
+    if (tail) setName += cleanText(tail.text);
   }
   const headText = rows.slice(0, headEnd).map((r) => r.text).join(' ');
   const servings = parseServings(setName) ?? parseServings(headText);

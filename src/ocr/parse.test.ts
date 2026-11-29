@@ -186,6 +186,10 @@ describe('喜茶（饮品，N 选 M 套餐 + 卡片式菜单）', () => {
       expect(r.deal!.groups[0].options).toHaveLength(10);
     }
     expect(parseOcrPage(fixture('heytea-deal-meituan')).deal!.payPrice).toBe(28.8);
+    // 标题折成两行（“……下午茶随 / 心搭”）要接上
+    expect(parseOcrPage(fixture('heytea-deal-meituan')).deal!.setName).toBe('预售·【任选两件】周三小奖励·下午茶随心搭');
+    expect(parseOcrPage(fixture('heytea-deal-douyin')).deal!.setName).toBe('预售·【任选两件】周三小奖励·下午茶随心搭');
+    expect(parseOcrPage(fixture('deal-8p-dianping')).deal!.setName).toBe('【金玉满堂宴】8-10人餐·家宴商务宴必点');
     expect(parseOcrPage(fixture('heytea-deal-douyin')).deal!.payPrice).toBe(33.8);
   });
 
