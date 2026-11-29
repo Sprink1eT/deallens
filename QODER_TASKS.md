@@ -5,7 +5,8 @@
 开始前请先读 `README.md`，并遵守：
 
 - 不要改 `src/engine/compare.ts` 已有函数的计算语义；新增函数可以，但要配单元测试。
-- 不要读取、复制或提交任何 `.csv` / `.env*` 文件。API Key 只在 Sites 的 Secrets 面板里设置。
+- 不要读取、复制或提交任何 `.csv` / `.env*` 文件。
+- 识图在浏览器本地完成（PP-OCRv6），不需要 API Key、不需要云函数。不要重新引入服务端识图接口或任何对外 API。
 
 ## 协作流程（分支 + PR）
 
@@ -26,30 +27,31 @@
 
 ---
 
-## 任务 1：部署到 Qoder Sites
+## 任务 1：部署静态站点
 
-分支：`qoder/deploy-sites` · PR 标题：`[Qoder] 部署到 Qoder Sites`
+分支：`qoder/deploy-sites` · PR 标题：`[Qoder] 部署静态站点`
 
-从合并后的最新 `main` 部署。部署产生的配置文件（如有）和“过程记录”的更新提交到这个分支，PR 正文附上站点地址和 health 接口返回结果。如果部署完全不需要改文件，也要开一个只更新“过程记录”的 PR。
+从合并后的最新 `main` 部署。v3 起项目是**纯静态站点**（OCR 在浏览器本地跑），没有云函数、不需要 Secrets。
 
-1. `npm install && npm run build`
-2. 用 `/sites` 部署：静态目录 `dist/`，云函数入口 `functions/index.ts`。
-3. 在 Secrets 面板设置 `DASHSCOPE_API_KEY`（由作者本人填写）和 `DASHSCOPE_MODEL=qwen3.8-flash`。
-4. 站点设为公开。
-5. 验收：
-   - 打开 `/functions/v1/app/api/health`，返回 `hasKey: true`；
+1. `npm install && npm test && npm run build`
+2. 用 `/sites` 部署静态目录 `dist/`（约 44MB，其中模型 31MB、OCR 运行时 12MB）。不要配置云函数入口。
+3. 站点设为公开。
+4. 验收：
    - 首页在电脑和手机浏览器上都能正常显示；
-   - “照我的团购”上传 `测试图片/` 里的美团、抖音双人餐和一张小程序菜单，能出现“比平台”结果。
+   - 浏览器控制台输入 `crossOriginIsolated`：第一次打开会自动刷新一次，之后应为 `true`；
+   - “照我的团购”上传 `测试图片/` 里的美团、抖音双人餐和一张小程序菜单，能出现“比平台”结果；
+   - 只上传一张团购截图、不传菜单，在“手动录入菜价表”里录 5 道菜，“拆一单”里对应菜从“待补价”变成“你录入的价”；
+   - Network 面板里识别过程**没有任何对外请求**，只有本站的 `/models/*.onnx`、`/ort/*` 等静态文件（都是 200）。
 
-## 任务 2：适配识图接口（如部署后遇到问题）
+## 任务 2：改进本地 OCR 解析规则（如验收时识别不准）
 
-分支：`qoder/sites-adapter` · PR 标题：`[Qoder] 适配 Sites 运行时`
+分支：`qoder/ocr-rules` · PR 标题：`[Qoder] 改进 OCR 解析`
 
-只在任务 1 部署后确实出问题时才做。PR 正文写清报错现象、原因和改法；合并后重新部署一次并贴上验收结果。
+只在任务 1 验收中发现识别不准时才做。用 `npm run dev` 打开 `/lab.html`，选那张截图看原始文字框和解析结果；把识别结果存成 `src/ocr/__fixtures__/` 下的夹具，在 `src/ocr/parse.test.ts` 里先写一个失败的测试，再改 `src/ocr/parse.ts`。PR 正文写清截图类型、原来解析错在哪、改了什么规则、测试输出。
 
-`functions/analyze.ts` 是平台无关的纯 TypeScript，`functions/handler.ts` 负责路由。如果 Sites 运行时有差异（路径前缀、请求体大小、超时），只在 `handler.ts` 里适配，并在下方“过程记录”写明改了什么、为什么。
+## 任务 3：新功能「手动录入菜价表」（v3 已实现）
 
-## 任务 3：新功能「手动录入菜价表」
+**状态**：v3 已实现，来自协作者 SadCat18 的 `local-ocr` 分支，对应 `src/engine/parseMenuText.ts`、`src/components/MenuTable.tsx`、`src/components/UploadStudio.tsx`，测试在 `src/engine/parseMenuText.test.ts`。下面的要求保留作验收基准。
 
 分支：`qoder/manual-menu` · PR 标题：`[Qoder] 手动录入菜价表`
 

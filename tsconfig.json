@@ -26,10 +26,6 @@
   },
   "include": [
     "src",
-    "functions",
     "vite.config.ts"
-  ],
-  "exclude": [
-    "functions/index.ts"
   ]
 }

@@ -1,40 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { IncomingMessage } from 'node:http';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { handler } from './functions/handler';
-
-/** 本地开发时，把 /functions/v1/app/* 交给和线上同一份 handler 处理。 */
-function sitesFunctionsDev(): Plugin {
-  return {
-    name: 'qoder-sites-functions-dev',
-    configureServer(server) {
-      for (const file of ['.env', '.env.local']) {
-        const p = path.join(server.config.root, file);
-        if (!fs.existsSync(p)) continue;
-        for (const line of fs.readFileSync(p, 'utf-8').split(/\r?\n/)) {
-          const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/);
-          if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
-        }
-      }
-      server.middlewares.use('/functions/v1/app', async (req: IncomingMessage, res) => {
-        const chunks: Buffer[] = [];
-        for await (const c of req) chunks.push(c as Buffer);
-        const request = new Request(`http://localhost/functions/v1/app${req.url}`, {
-          method: req.method,
-          headers: req.headers as Record<string, string>,
-          body: req.method === 'GET' || req.method === 'HEAD' ? undefined : Buffer.concat(chunks),
-        });
-        const response = await handler(request);
-        res.statusCode = response.status;
-        response.headers.forEach((v, k) => res.setHeader(k, v));
-        res.end(Buffer.from(await response.arrayBuffer()));
-      });
-    },
-  };
-}
 
 /**
  * 打包时把 onnxruntime-web 的多线程运行时（.mjs + .wasm）原样放到 dist/ort/。
@@ -54,7 +22,7 @@ function ortRuntime(): Plugin {
 }
 
 export default defineConfig(({ command }) => ({
-  plugins: [react(), tailwindcss(), sitesFunctionsDev(), ortRuntime()],
+  plugins: [react(), tailwindcss(), ortRuntime()],
   // 打包时用“外置 wasm”版本的 onnxruntime-web（运行时从 /ort/ 加载），开发时用自带 wasm 的版本
   resolve:
     command === 'build'
