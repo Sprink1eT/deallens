@@ -90,6 +90,7 @@
 | ---- | ---- | -- | -------- | ---------- |
 | 2026-11-30 | 部署静态站点（v3） | 分支 `qoder/deploy-v3`，PR 开向 `main` | `npm install && npm test && npm run build`：50 个测试通过，`dist/` 44MB（模型 30MB、ORT 12MB，大文件原样上传）。用 `.qoder.site` 描述文件更新已有站点“团购照妖镜 DealLens”，纯静态发布、无云函数，保持公开。线上验收：`crossOriginIsolated === true`；上传美团/抖音双人餐 + 小程序菜单1 得到“美团 ¥186.04、抖音 ¥199”；只传一张团购截图并手动录入 5 道菜后，“拆一单”对应菜显示“你录入的价”；`/models/*.onnx`、`/ort/*.mjs`、`/ort/*.wasm`、`/coi-sw.js` 均 200，识别过程无对外 API 请求。 | ① 旧云函数 `app` 已随静态发布下线（`/functions/v1/app/api/analyze` 返回 409），但 Secrets 里的 `DASHSCOPE_API_KEY` 删除时返回 `sites_secret_in_use`，暂时删不掉。② Windows 检出把 `ppocrv6_keys.txt` 转成 CRLF，`keys.split('\n')` 残留 `\r`，线上 OCR 逐字带空格、价格只剩首位数字；已在 `src/ocr/ocr.worker.ts` 里剥掉行尾 `\r` 修复。 |
 | 2026-11-30 | 复制群聊文案（v5 之后第 2 轮） | <https://github.com/Sprink1eT/deallens/pull/10> | 新增 `src/utils/shareText.ts` 纯函数：标题、平台差价（单平台省略）、单点合计与真实折扣（有待补价时改成“还有 N 道菜没价格”）、第一条硬性使用限制、当前站点 `/#/app` 链接，最多 5 行。`StoreReport` 在“存一张决策小票”旁加次按钮（2px 描边、全圆角），`navigator.clipboard.writeText` 成功后按钮变“已复制 ✓”2 秒，剪贴板不可用时弹只读文本框。配 7 个单测，`npm test` 62 个通过，`npm run build` 通过。用 `/#/app/demo` 实跑：美团/抖音两平台文案为“美团 ¥28.8 最省，抖音贵 ¥5 / 按小程序单点要 ¥39.8，真实 7.2 折 / ⚠ 今日不可用，最早后天可用”；换单、换选法后折扣实时变 8.5 / 7.6 折。截图存 `docs/qa/share-text-390.png`、`-1440.png`、`-fallback.png`。 | ① 390px 下两个按钮放不进一行，改为 `flex-wrap` 右对齐换行，桌面仍并排。② 本机 Git 的 ghfast 镜像对 fetch 返回“Invalid username or token”，改用干净 `GIT_CONFIG_GLOBAL` 直连 github.com 拉取 v5 的 main；推送正常。③ 示例 OCR 的套餐名被截断成“……下午茶随”，属既有解析问题，本轮未改 `src/ocr/parse.ts`。 |
+| 2026-11-30 | 部署 v5 并验收 | 分支 `qoder/deploy-v5`，PR 开向 `main` | 从 main（含 v5）新建分支；`npm ci && npm test && npm run build`：55 个测试通过，`dist/` 51MB。用 `/sites` 复用原站点（同一 Project/Site，纯静态、无云函数、保持 public）发布。逐项验收全部通过：首页为新放大镜 favicon 与页头；`crossOriginIsolated === true`（首次打开自动刷新一次）；模型、ORT、示例图均 200；模型下载进度到“识别引擎已就绪”（约 12 秒）；示例 3 张全部识别，“比平台”为美团 ¥28.8（最省）、抖音 ¥33.8、小程序单点 ¥39.8；390px 宽打开 `/#/app/demo` 流程跑通且无横向滚动；刷新后 onnx 无新请求（Cache Storage 命中）；opengraph.xyz 能看到 og-image。 | ① 本地 `main` 只有 v1，v5 bundle 缺前置 v4；先从 `deallens-v4.bundle` 取 v4，再取 v5-main，`main` 快进到 v5。② 远端 origin 走 ghfast 镜像没有凭据，`git ls-remote` 认证失败；改用 gh CLI 的 github.com 凭据推送。③ 外部浏览器连接器未连接、内置浏览器面板不可见，改用本机 Chrome + playwright-core 无头跑验收。④ 控制台只有 ORT 的 “Unknown CPU vendor” 警告和刷新时中止的未用字体子集，无功能错误。 |
 
 ### v3 部署信息
 
@@ -98,3 +99,31 @@
 - 发布内容：纯静态 `dist/`，无 Functions、无对外 API；OCR 模型与 onnxruntime-web 运行时按原文件大小部署（`ppocrv6_rec_small.onnx` 21MB、`ort-wasm-simd-threaded.wasm` 12MB）。
 - 验收截图：`验收截图/v3-mobile-real.png`（手机视口首页）、`验收截图/v3-mobile-deal.png`（手机视口识别结果）。
 
+### v5 部署信息
+
+- 站点地址：<https://deallens-kt06v9ntlua.qoder.zone>（原站点更新，未新建）
+- 访问范围：公开（public）
+- 发布内容：纯静态 `dist/`（51MB），`spa: true`，无 Functions、无 Secrets 依赖、无对外 API；模型与 ORT 运行时按原文件上传。
+- 部署方式：`prepare_site` 使用原 `projectId`，`webDirectory: "dist"`，不含 `functionDirectory`；草稿校验通过后 `publish_site`，`published: true`。
+
+#### 验收结果（2026-11-30）
+
+| 项 | 结果 | 证据（本机机读记录） |
+| -- | ---- | -------------------- |
+| a. 首页 + 新放大镜标志 | 通过 | 首页 200，`link[rel=icon]` 指向 `/favicon.svg`，其 SHA-256 与 `public/brand/logo-mark.svg` 一致（`9d100518…3fe3`）；页头内联 SVG 为同一放大镜标志。截图：`验收截图/v5-a-home-1440.png`、`验收截图/v5-a-header-logo.png` |
+| b. `crossOriginIsolated` | 通过 | 首次打开发生 2 次主框架导航（SW 注册后自动刷新一次），之后 `window.crossOriginIsolated === true` |
+| c. 四个资源 200 | 通过 | `ppocrv6_det_small.onnx` 200 / 9,929,594B；`ppocrv6_rec_small.onnx` 200 / 21,234,383B；`ort-wasm-simd-threaded.wasm` 200 / 11,905,541B；`heytea-menu.jpg` 200 / 1,807,789B |
+| d. 模型下载到就绪 | 通过 | 捕获到进度文案 `0.0 / 31 MB · 文字检测 + 文字识别两个小模型`，随后显示“识别引擎已就绪”，首次约 12 秒；onnx 两个请求均 200（经 SW）。截图：`验收截图/v5-d-model-progress.png`、`验收截图/v5-d-app-ready.png` |
+| e. 示例 3 张 + 比平台 | 通过 | 3 张“已识别”、0 张失败；“比平台”三行：美团 最省 ¥28.8、抖音团购 ¥33.8（+¥5）、小程序单点 ¥39.8（+¥11）。截图：`验收截图/v5-e-sample-result.png` |
+| f. 390px 跑 /#/app/demo | 通过 | 视图 390×844；`innerWidth=390`，`document.scrollingElement.scrollWidth=390`（无横向滚动）；结果行与桌面一致。截图：`验收截图/v5-f-mobile-demo.png`、`验收截图/v5-f-mobile-demo-full.png` |
+| g. 刷新不重下模型 | 通过 | 刷新后 onnx 网络请求 0 条；Cache Storage `deallens-models-ppocrv6` 中含 det/rec 两个模型；页面直接进入“识别引擎已就绪” |
+| h. OG 分享图 | 通过 | 首页含绝对地址 `og:image`（1200×630，PNG 实际 1200×630，200）；opengraph.xyz 扫描出站点标题与 og-image 预览；Microlink 返回同一 image。截图：`验收截图/v5-h-og-opengraphxyz.png`，数据：`验收截图/v5-h-og-check.json` |
+
+完整机读记录：`验收截图/v5-acceptance.json`。复验命令示例：
+
+```bash
+curl -s -o /dev/null -w "%{http_code} %{size_download}\n" https://deallens-kt06v9ntlua.qoder.zone/models/ppocrv6_rec_small.onnx
+curl -s https://deallens-kt06v9ntlua.qoder.zone/ | grep -i "og:image"
+```
+
+说明：部署冻结时（00:54）`dist/` 是 v5 main 的构建产物；之后工作区出现的第二轮未提交改动（`shareText` 等）与 01:00 的重建 `dist/` 均未进入本次提交与发布。本次分支只提交本文件，未改业务代码。
