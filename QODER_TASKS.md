@@ -98,3 +98,10 @@
 - 发布内容：纯静态 `dist/`，无 Functions、无对外 API；OCR 模型与 onnxruntime-web 运行时按原文件大小部署（`ppocrv6_rec_small.onnx` 21MB、`ort-wasm-simd-threaded.wasm` 12MB）。
 - 验收截图：`验收截图/v3-mobile-real.png`（手机视口首页）、`验收截图/v3-mobile-deal.png`（手机视口识别结果）。
 
+### 复制群聊文案（share-text）发布信息
+
+- 站点地址：<https://deallens-kt06v9ntlua.qoder.zone>（原站点更新，未新建）
+- 发布内容：PR #10 合并（`0a0e4ad`）后重新 `npm run build`，用 `/sites` 重发同一 Project/Site 的 `dist/`（纯静态、`spa: true`、无 Functions、无 Secrets）。
+- 线上验收：首页引用新的 `index-BmS2j1MC.js`；390px 宽打开 `/#/app/demo` 跑完识别，在“拆一单”点“复制群聊文案”得到 5 行文案（末行为 `https://deallens-kt06v9ntlua.qoder.zone/#/app`），按钮显示“已复制 ✓”，页面无横向滚动；`crossOriginIsolated === true`（首次打开自动刷新一次）。
+- 验收截图：`docs/qa/share-text-390.png`、`docs/qa/share-text-1440.png`、`docs/qa/share-text-fallback.png`。
+
