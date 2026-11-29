@@ -6,12 +6,43 @@ const W = 720;
 const SERIF = '"Noto Serif SC", "Songti SC", "SimSun", serif';
 const SANS = '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
 
+/** 在画布上画品牌标志（几何同 src/components/brand/Logo.tsx），左上角在 (x, y)，边长 size */
+export function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 64, size / 64);
+  const frame = new Path2D();
+  frame.roundRect(0, 0, 64, 64, 14);
+  ctx.fillStyle = '#B8321F';
+  ctx.fill(frame);
+  ctx.clip(frame);
+  ctx.strokeStyle = '#FBF3E4';
+  ctx.lineWidth = 5.2;
+  ctx.beginPath();
+  ctx.arc(27, 27, 14.5, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 8;
+  ctx.stroke(new Path2D('M37.6 37.6 L66 66'));
+  ctx.strokeStyle = '#E9B66A';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.stroke(new Path2D('M17.3 22.6 A10.6 10.6 0 0 1 22.6 17.3'));
+  ctx.translate(28, 28.3);
+  ctx.scale(0.86, 0.86);
+  ctx.translate(-28, -28.3);
+  ctx.strokeStyle = '#FBF3E4';
+  ctx.lineWidth = 2.7;
+  ctx.lineJoin = 'round';
+  ctx.stroke(new Path2D('M23.4 21.2 L28 27 L32.6 21.2 M28 27 V35.4 M23.8 28.4 H32.2 M23.8 31.8 H32.2'));
+  ctx.restore();
+}
+
 /** 画一张热敏小票风格的决策图，方便发到宿舍群里。 */
 export function drawReceipt(audit: DealAudit, store: Store): HTMLCanvasElement {
   const lines = audit.groups.flatMap((g) =>
     g.options.filter((o) => o.picked).map((o) => ({ name: `${o.option.name} ×${o.option.qty}`, value: o, padding: o.isPadding })),
   );
-  const H = 760 + lines.length * 40;
+  const H = 804 + lines.length * 40;
   const scale = 2;
   const canvas = document.createElement('canvas');
   canvas.width = W * scale;
@@ -38,7 +69,7 @@ export function drawReceipt(audit: DealAudit, store: Store): HTMLCanvasElement {
 
   const left = x0 + 36;
   const right = x0 + pw - 36;
-  let y = 96;
+  let y = 140;
   const ink = '#2a1a10';
   const muted = '#8a705c';
   const red = '#b8321f';
@@ -59,6 +90,7 @@ export function drawReceipt(audit: DealAudit, store: Store): HTMLCanvasElement {
     ctx.setLineDash([]);
   };
 
+  drawMark(ctx, W / 2 - 22, y - 78, 44);
   text('团购照妖镜 · 决策小票', W / 2, y, `900 30px ${SERIF}`, ink, 'center');
   y += 34;
   text(new Date().toLocaleDateString('zh-CN'), W / 2, y, `16px ${SANS}`, muted, 'center');

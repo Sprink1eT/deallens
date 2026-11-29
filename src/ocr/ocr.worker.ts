@@ -25,7 +25,22 @@ function post(msg: unknown) {
   self.postMessage(msg);
 }
 
+/** 模型存进 Cache Storage，第二次打开不用再下载（HTTP 缓存可能被平台的响应头关掉） */
+const MODEL_CACHE = 'deallens-models-ppocrv6';
+
 async function fetchWithProgress(url: string, onBytes: (n: number) => void): Promise<Uint8Array> {
+  let cache: Cache | null = null;
+  try {
+    cache = 'caches' in self ? await caches.open(MODEL_CACHE) : null;
+    const hit = await cache?.match(url);
+    if (hit) {
+      const buf = new Uint8Array(await hit.arrayBuffer());
+      onBytes(buf.length);
+      return buf;
+    }
+  } catch {
+    cache = null;
+  }
   const res = await fetch(url);
   if (!res.ok || !res.body) throw new Error(`模型下载失败（${res.status}）`);
   const reader = res.body.getReader();
@@ -44,6 +59,7 @@ async function fetchWithProgress(url: string, onBytes: (n: number) => void): Pro
     buf.set(p, off);
     off += p.length;
   }
+  cache?.put(url, new Response(buf, { headers: { 'Content-Type': 'application/octet-stream' } })).catch(() => undefined);
   return buf;
 }
 

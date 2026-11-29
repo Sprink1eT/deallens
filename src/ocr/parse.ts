@@ -194,7 +194,10 @@ export function detectKind(rows: Row[]): ScreenshotResult['kind'] {
   if (menuPrices >= 3 && dealScore <= 1) return 'menu';
   if (storeScore >= 3) return 'store';
   if (dealScore >= 2 && itemRows >= 2) return 'deal';
-  return menuPrices >= 2 ? 'menu' : 'other';
+  if (menuPrices >= 2) return 'menu';
+  // 卡片式菜单（喜茶这类）：价格单独一行、不带“/份”，数量够多也算菜单
+  const barePrices = rows.reduce((n, r) => n + r.boxes.filter((b) => /^[¥￥]\s*\d+(\.\d+)?$/.test(cleanText(b.text))).length, 0);
+  return barePrices >= 4 && dealScore <= 1 ? 'menu' : 'other';
 }
 
 const FILE_HINTS: [RegExp, Platform][] = [
@@ -423,9 +426,10 @@ function parseDeal(rows: Row[], width: number, warnings: string[]): ScreenshotRe
       continue;
     }
     // 不是菜品行：可能是分组标题（“荤菜3选1”“烤鸭”“其他”），也可能是菜名下面的标签（“招牌菜”）
-    const title = cleanDishName(row.text);
-    if (!title || title.length > 14 || findPrices(row.text).length) continue;
-    const pm = title.match(/(\d+)\s*选\s*(\d+)/);
+    const pm = row.text.match(/(\d+)\s*选\s*(\d+)/);
+    // “下午茶随心搭 10选2(不可重复选)”这类带 N选M 的标题可以长一些，括号里的说明去掉
+    const title = cleanDishName(pm ? row.text.replace(/[(（][^()（）]*[)）]\s*$/, '') : row.text);
+    if (!title || title.length > (pm ? 24 : 14) || findPrices(row.text).length) continue;
     pickHint = pm ? Number(pm[2]) : null;
     cur = { title: title.replace(/(\d+)\s*选\s*(\d+)/, '').trim() || '套餐内容', pick: pickHint ?? 0, options: [] };
     groups.push(cur);
@@ -490,7 +494,14 @@ function parseMenu(boxes: OcrBox[], width: number): ScreenshotResult['menu'] {
       })
       .filter((c): c is { n: OcrBox; dist: number } => !!c)
       .sort((a, b) => a.dist - b.dist);
-    const nb = cands[0]?.n;
+    let nb = cands[0]?.n;
+    // 卡片式菜单（喜茶这类）：菜名在卡片最上面、字号最大，中间隔着标签和介绍，价格在卡片底部。
+    // 在上一个价格之后、这个价格之前找左对齐的第一行字；它比紧挨价格的那行字明显更大时，用它当菜名。
+    const prevY = priceBoxes.filter((q) => q !== pb && q.y1 <= pb.y0).reduce((m, q) => Math.max(m, q.y1), -Infinity);
+    const top = nameBoxes
+      .filter((n) => n.y0 > prevY && n.y1 <= pb.y0 && pb.y0 - n.y1 < h * 9 && Math.abs(n.x0 - pb.x0) < width * 0.04)
+      .sort((a, b) => a.y0 - b.y0)[0];
+    if (top && (!nb || (top !== nb && hOf(top) > hOf(nb) * 1.12 && pb.y0 - nb.y1 < h * 2.5))) nb = top;
     if (!nb) continue;
     const name = cleanDishName(nb.text).split(/[，,]/)[0];
     const key = name.replace(/\s/g, '');

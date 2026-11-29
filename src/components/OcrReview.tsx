@@ -115,10 +115,19 @@ function MenuFields({ menu, onChange }: { menu: ScreenshotResult['menu']; onChan
 }
 
 /** 本地识别完以后，让用户看一眼、改一改识别结果（OCR 难免认错字） */
-export function OcrReview({ items, onChange }: { items: UploadItem[]; onChange: (id: string, patch: Partial<UploadItem>) => void }) {
+export function OcrReview({
+  items,
+  onChange,
+  defaultOpen,
+}: {
+  items: UploadItem[];
+  onChange: (id: string, patch: Partial<UploadItem>) => void;
+  /** 不传时：有要核对的地方就默认展开 */
+  defaultOpen?: boolean;
+}) {
   const done = items.filter((i) => i.status === 'done' && i.result);
   const warnCount = done.reduce((n, i) => n + (i.warnings?.length ?? 0), 0);
-  const [open, setOpen] = useState(warnCount > 0);
+  const [open, setOpen] = useState(defaultOpen ?? warnCount > 0);
   if (!done.length) return null;
 
   return (
