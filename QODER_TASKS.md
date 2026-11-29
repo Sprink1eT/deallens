@@ -89,6 +89,7 @@
 | 日期 | 任务 | PR | 做了什么 | 遇到的问题 |
 | ---- | ---- | -- | -------- | ---------- |
 | 2026-11-30 | 部署静态站点（v3） | 分支 `qoder/deploy-v3`，PR 开向 `main` | `npm install && npm test && npm run build`：50 个测试通过，`dist/` 44MB（模型 30MB、ORT 12MB，大文件原样上传）。用 `.qoder.site` 描述文件更新已有站点“团购照妖镜 DealLens”，纯静态发布、无云函数，保持公开。线上验收：`crossOriginIsolated === true`；上传美团/抖音双人餐 + 小程序菜单1 得到“美团 ¥186.04、抖音 ¥199”；只传一张团购截图并手动录入 5 道菜后，“拆一单”对应菜显示“你录入的价”；`/models/*.onnx`、`/ort/*.mjs`、`/ort/*.wasm`、`/coi-sw.js` 均 200，识别过程无对外 API 请求。 | ① 旧云函数 `app` 已随静态发布下线（`/functions/v1/app/api/analyze` 返回 409），但 Secrets 里的 `DASHSCOPE_API_KEY` 删除时返回 `sites_secret_in_use`，暂时删不掉。② Windows 检出把 `ppocrv6_keys.txt` 转成 CRLF，`keys.split('\n')` 残留 `\r`，线上 OCR 逐字带空格、价格只剩首位数字；已在 `src/ocr/ocr.worker.ts` 里剥掉行尾 `\r` 修复。 |
+| 2026-11-30 | 复制群聊文案（v5 之后第 2 轮） | <https://github.com/Sprink1eT/deallens/pull/10> | 新增 `src/utils/shareText.ts` 纯函数：标题、平台差价（单平台省略）、单点合计与真实折扣（有待补价时改成“还有 N 道菜没价格”）、第一条硬性使用限制、当前站点 `/#/app` 链接，最多 5 行。`StoreReport` 在“存一张决策小票”旁加次按钮（2px 描边、全圆角），`navigator.clipboard.writeText` 成功后按钮变“已复制 ✓”2 秒，剪贴板不可用时弹只读文本框。配 7 个单测，`npm test` 62 个通过，`npm run build` 通过。用 `/#/app/demo` 实跑：美团/抖音两平台文案为“美团 ¥28.8 最省，抖音贵 ¥5 / 按小程序单点要 ¥39.8，真实 7.2 折 / ⚠ 今日不可用，最早后天可用”；换单、换选法后折扣实时变 8.5 / 7.6 折。截图存 `docs/qa/share-text-390.png`、`-1440.png`、`-fallback.png`。 | ① 390px 下两个按钮放不进一行，改为 `flex-wrap` 右对齐换行，桌面仍并排。② 本机 Git 的 ghfast 镜像对 fetch 返回“Invalid username or token”，改用干净 `GIT_CONFIG_GLOBAL` 直连 github.com 拉取 v5 的 main；推送正常。③ 示例 OCR 的套餐名被截断成“……下午茶随”，属既有解析问题，本轮未改 `src/ocr/parse.ts`。 |
 
 ### v3 部署信息
 
@@ -96,3 +97,4 @@
 - 访问范围：公开（public）
 - 发布内容：纯静态 `dist/`，无 Functions、无对外 API；OCR 模型与 onnxruntime-web 运行时按原文件大小部署（`ppocrv6_rec_small.onnx` 21MB、`ort-wasm-simd-threaded.wasm` 12MB）。
 - 验收截图：`验收截图/v3-mobile-real.png`（手机视口首页）、`验收截图/v3-mobile-deal.png`（手机视口识别结果）。
+
