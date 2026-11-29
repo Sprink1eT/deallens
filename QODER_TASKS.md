@@ -88,4 +88,11 @@
 
 | 日期 | 任务 | PR | 做了什么 | 遇到的问题 |
 | ---- | ---- | -- | -------- | ---------- |
-|      |      |    |          |            |
+| 2026-11-30 | 部署静态站点（v3） | 分支 `qoder/deploy-v3`，PR 开向 `main` | `npm install && npm test && npm run build`：50 个测试通过，`dist/` 44MB（模型 30MB、ORT 12MB，大文件原样上传）。用 `.qoder.site` 描述文件更新已有站点“团购照妖镜 DealLens”，纯静态发布、无云函数，保持公开。线上验收：`crossOriginIsolated === true`；上传美团/抖音双人餐 + 小程序菜单1 得到“美团 ¥186.04、抖音 ¥199”；只传一张团购截图并手动录入 5 道菜后，“拆一单”对应菜显示“你录入的价”；`/models/*.onnx`、`/ort/*.mjs`、`/ort/*.wasm`、`/coi-sw.js` 均 200，识别过程无对外 API 请求。 | ① 旧云函数 `app` 已随静态发布下线（`/functions/v1/app/api/analyze` 返回 409），但 Secrets 里的 `DASHSCOPE_API_KEY` 删除时返回 `sites_secret_in_use`，暂时删不掉。② Windows 检出把 `ppocrv6_keys.txt` 转成 CRLF，`keys.split('\n')` 残留 `\r`，线上 OCR 逐字带空格、价格只剩首位数字；已在 `src/ocr/ocr.worker.ts` 里剥掉行尾 `\r` 修复。 |
+
+### v3 部署信息
+
+- 站点地址：<https://deallens-kt06v9ntlua.qoder.zone>
+- 访问范围：公开（public）
+- 发布内容：纯静态 `dist/`，无 Functions、无对外 API；OCR 模型与 onnxruntime-web 运行时按原文件大小部署（`ppocrv6_rec_small.onnx` 21MB、`ort-wasm-simd-threaded.wasm` 12MB）。
+- 验收截图：`验收截图/v3-mobile-real.png`（手机视口首页）、`验收截图/v3-mobile-deal.png`（手机视口识别结果）。
