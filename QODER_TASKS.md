@@ -91,6 +91,7 @@
 | 2026-11-30 | 部署静态站点（v3） | 分支 `qoder/deploy-v3`，PR 开向 `main` | `npm install && npm test && npm run build`：50 个测试通过，`dist/` 44MB（模型 30MB、ORT 12MB，大文件原样上传）。用 `.qoder.site` 描述文件更新已有站点“团购照妖镜 DealLens”，纯静态发布、无云函数，保持公开。线上验收：`crossOriginIsolated === true`；上传美团/抖音双人餐 + 小程序菜单1 得到“美团 ¥186.04、抖音 ¥199”；只传一张团购截图并手动录入 5 道菜后，“拆一单”对应菜显示“你录入的价”；`/models/*.onnx`、`/ort/*.mjs`、`/ort/*.wasm`、`/coi-sw.js` 均 200，识别过程无对外 API 请求。 | ① 旧云函数 `app` 已随静态发布下线（`/functions/v1/app/api/analyze` 返回 409），但 Secrets 里的 `DASHSCOPE_API_KEY` 删除时返回 `sites_secret_in_use`，暂时删不掉。② Windows 检出把 `ppocrv6_keys.txt` 转成 CRLF，`keys.split('\n')` 残留 `\r`，线上 OCR 逐字带空格、价格只剩首位数字；已在 `src/ocr/ocr.worker.ts` 里剥掉行尾 `\r` 修复。 |
 | 2026-11-30 | 复制群聊文案（v5 之后第 2 轮） | <https://github.com/Sprink1eT/deallens/pull/10> | 新增 `src/utils/shareText.ts` 纯函数：标题、平台差价（单平台省略）、单点合计与真实折扣（有待补价时改成“还有 N 道菜没价格”）、第一条硬性使用限制、当前站点 `/#/app` 链接，最多 5 行。`StoreReport` 在“存一张决策小票”旁加次按钮（2px 描边、全圆角），`navigator.clipboard.writeText` 成功后按钮变“已复制 ✓”2 秒，剪贴板不可用时弹只读文本框。配 7 个单测，`npm test` 62 个通过，`npm run build` 通过。用 `/#/app/demo` 实跑：美团/抖音两平台文案为“美团 ¥28.8 最省，抖音贵 ¥5 / 按小程序单点要 ¥39.8，真实 7.2 折 / ⚠ 今日不可用，最早后天可用”；换单、换选法后折扣实时变 8.5 / 7.6 折。截图存 `docs/qa/share-text-390.png`、`-1440.png`、`-fallback.png`。 | ① 390px 下两个按钮放不进一行，改为 `flex-wrap` 右对齐换行，桌面仍并排。② 本机 Git 的 ghfast 镜像对 fetch 返回“Invalid username or token”，改用干净 `GIT_CONFIG_GLOBAL` 直连 github.com 拉取 v5 的 main；推送正常。③ 示例 OCR 的套餐名被截断成“……下午茶随”，属既有解析问题，本轮未改 `src/ocr/parse.ts`。 |
 | 2026-11-30 | 部署 v5 并验收 | 分支 `qoder/deploy-v5`，PR 开向 `main` | 从 main（含 v5）新建分支；`npm ci && npm test && npm run build`：55 个测试通过，`dist/` 51MB。用 `/sites` 复用原站点（同一 Project/Site，纯静态、无云函数、保持 public）发布。逐项验收全部通过：首页为新放大镜 favicon 与页头；`crossOriginIsolated === true`（首次打开自动刷新一次）；模型、ORT、示例图均 200；模型下载进度到“识别引擎已就绪”（约 12 秒）；示例 3 张全部识别，“比平台”为美团 ¥28.8（最省）、抖音 ¥33.8、小程序单点 ¥39.8；390px 宽打开 `/#/app/demo` 流程跑通且无横向滚动；刷新后 onnx 无新请求（Cache Storage 命中）；opengraph.xyz 能看到 og-image。 | ① 本地 `main` 只有 v1，v5 bundle 缺前置 v4；先从 `deallens-v4.bundle` 取 v4，再取 v5-main，`main` 快进到 v5。② 远端 origin 走 ghfast 镜像没有凭据，`git ls-remote` 认证失败；改用 gh CLI 的 github.com 凭据推送。③ 外部浏览器连接器未连接、内置浏览器面板不可见，改用本机 Chrome + playwright-core 无头跑验收。④ 控制台只有 ORT 的 “Unknown CPU vendor” 警告和刷新时中止的未用字体子集，无功能错误。 |
+| 2026-11-30 | 部署 v5.1 并验收标题折行 | 分支 `qoder/deploy-v5.1`，PR 开向 `main` | 从最新 main（`a472a32`，已含 PR #13“团购标题折成两行时接上第二行”）新建分支；`npm ci && npm test && npm run build`：62 个测试通过，`dist/` 51MB，入口 `index-C-eojNzY.js`。用 `/sites` 复用原 Project/Site 发布纯静态 `dist/`（`spa: true`、保持 public、无 Functions、无 Secrets）。线上 `/#/app/demo` 验收：`crossOriginIsolated === true`；示例 3 张识别完成；“拆一单”套餐名完整显示「预售·【任选两件】周三小奖励·下午茶随心搭」；点“复制群聊文案”按钮变“已复制 ✓”，剪贴板首行为「【团购照妖镜】喜茶(长春力旺广场店) 预售·【任选两件】周三小奖励·下午茶随心搭」。390px 视口复查同样通过，`innerWidth=390`、`scrollWidth=390` 无横向滚动。截图与机读记录存 `docs/qa/v5.1-demo-1440.png`、`v5.1-demo-390.png`、`v5.1-verify.json`。 | ① origin 仍走 ghfast 镜像且无凭据，fetch 用 `GIT_CONFIG_GLOBAL=/dev/null` 直连 github.com 拉取 main（`49040e4..a472a32`）；推送走 pushInsteadOf 直连正常。② 内置浏览器面板不可见（激活/点击返回 `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE`），线上页面结构与套餐名用内置浏览器结构快照核对，真实点击与剪贴板改用本机 Chrome + playwright-core 无头执行（`context.permissions` 授予 clipboard-read/write 后读回）。③ 控制台仅有 ORT “Unknown CPU vendor” 警告，无功能错误。 |
 
 ### v3 部署信息
 
@@ -135,4 +136,23 @@ curl -s https://deallens-kt06v9ntlua.qoder.zone/ | grep -i "og:image"
 - 发布内容：PR #10 合并（`0a0e4ad`）后重新 `npm run build`，用 `/sites` 重发同一 Project/Site 的 `dist/`（纯静态、`spa: true`、无 Functions、无 Secrets）。
 - 线上验收：首页引用新的 `index-BmS2j1MC.js`；390px 宽打开 `/#/app/demo` 跑完识别，在“拆一单”点“复制群聊文案”得到 5 行文案（末行为 `https://deallens-kt06v9ntlua.qoder.zone/#/app`），按钮显示“已复制 ✓”，页面无横向滚动；`crossOriginIsolated === true`（首次打开自动刷新一次）。
 - 验收截图：`docs/qa/share-text-390.png`、`docs/qa/share-text-1440.png`、`docs/qa/share-text-fallback.png`。
+
+### v5.1 部署信息
+
+- 站点地址：<https://deallens-kt06v9ntlua.qoder.zone>（原站点更新，未新建）
+- 源码版本：`main` @ `a472a32`（Merge PR #13 `v5/title-wrap`，修复团购标题折成两行时只取到“……下午茶随”的问题）
+- 访问范围：公开（public）
+- 构建：`npm ci` 后 `npm test` 62 个全部通过；`npm run build` 通过，`dist/` 51MB，入口 `assets/index-C-eojNzY.js`（线上首页引用一致）。
+- 发布内容：纯静态 `dist/`，`spa: true`，无 Functions、无 Secrets 依赖、无对外 API；`prepare_site` 使用原 `projectId` 与 `webDirectory: "dist"`，校验通过后 `publish_site` 返回 `published: true`。
+
+#### 验收结果（2026-11-30，线上构建）
+
+| 项 | 结果 | 证据（机读记录） |
+| -- | ---- | ---------------- |
+| 套餐名显示（桌面 1440） | 通过 | `/#/app/demo` 示例识别完成后，“比平台”句式为「同一个「预售·【任选两件】周三小奖励·下午茶随心搭」…」；“拆一单”套餐标题文本为完整名（`dealHeadings` 精确相等）。截图：`docs/qa/v5.1-demo-1440.png` |
+| 复制群聊文案第一行 | 通过 | 点击后按钮变“已复制 ✓”；剪贴板首行 = `【团购照妖镜】喜茶(长春力旺广场店) 预售·【任选两件】周三小奖励·下午茶随心搭`（`firstLineHasFullName: true`），共 5 行，末行为站点 `/#/app` 链接 |
+| 390px 移动视口 | 通过 | 名称与剪贴板首行同样含完整名；`innerWidth=390`，`scrollWidth=390`（无横向滚动）。截图：`docs/qa/v5.1-demo-390.png` |
+| `crossOriginIsolated` | 通过 | 页面自动刷新后 `window.crossOriginIsolated === true` |
+
+完整机读记录：`docs/qa/v5.1-verify.json`（含桌面/移动两轮剪贴板内容、套餐标题、控制台错误列表；仅 ORT `Unknown CPU vendor` 警告）。复核方式：打开 <https://deallens-kt06v9ntlua.qoder.zone/#/app/demo>，等示例 3 张识别完，切“拆一单”→ 点“复制群聊文案”。
 
