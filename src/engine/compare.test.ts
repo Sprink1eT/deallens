@@ -121,4 +121,14 @@ describe('补价', () => {
     const g = a.groups.find((x) => x.group.title.startsWith('甜品'))!;
     expect(g.options.find((o) => o.option.name === '京味小食双拼')!.unitPrice).toBe(28);
   });
+
+  it('手动录入的菜价标记为 user 来源', () => {
+    const manual = REAL_CASE.menu.map((d) =>
+      d.name === '宫保鸡丁' ? { ...d, price: 99, isManual: true } : d,
+    );
+    const a = auditDeal(deal('mt-duo'), manual, none, storeClaims(REAL_CASE));
+    const opt = a.groups.flatMap((g) => g.options).find((o) => o.option.name === '宫保鸡丁')!;
+    expect(opt.source).toBe('user');
+    expect(opt.unitPrice).toBe(99);
+  });
 });

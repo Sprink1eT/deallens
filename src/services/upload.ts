@@ -4,10 +4,9 @@ import { ocrImage } from '../ocr/client';
 import { parseOcrPage } from '../ocr/parse';
 import type { OcrProgress } from '../ocr/types';
 
-export const API_BASE: string = import.meta.env.VITE_API_BASE ?? '/functions/v1/app';
 export const MAX_FILES = 9;
 
-/** 识图接口返回的单张截图结果（与 functions/analyze.ts 的 ScreenshotResult 一致） */
+/** 单张截图的识别结果（浏览器本地 OCR + 规则解析产生） */
 export interface ScreenshotResult {
   kind: 'deal' | 'menu' | 'store' | 'other';
   platform: Platform | 'miniapp' | null;
@@ -33,47 +32,7 @@ export interface UploadItem {
 }
 
 /* ------------------------------------------------------------------ */
-/* 长截图切片：宽 900，每段最高 1500，最多 6 段                          */
-/* ------------------------------------------------------------------ */
-
-function loadImage(file: File): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('图片读不出来'));
-    img.src = url;
-  });
-}
-
-export async function sliceScreenshot(file: File): Promise<string[]> {
-  const img = await loadImage(file);
-  const maxSegments = 6;
-  const segH = 1500;
-  let width = Math.min(900, img.naturalWidth);
-  let scale = width / img.naturalWidth;
-  if ((img.naturalHeight * scale) / segH > maxSegments) {
-    scale = (segH * maxSegments) / img.naturalHeight;
-    width = Math.round(img.naturalWidth * scale);
-  }
-  const totalH = Math.round(img.naturalHeight * scale);
-  const out: string[] = [];
-  for (let y = 0; y < totalH; y += segH) {
-    const h = Math.min(segH, totalH - y);
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, width, h);
-    ctx.drawImage(img, 0, y / scale, img.naturalWidth, h / scale, 0, 0, width, h);
-    out.push(canvas.toDataURL('image/jpeg', 0.8));
-  }
-  return out;
-}
-
-/* ------------------------------------------------------------------ */
-/* 默认：在浏览器里本地识别（PP-OCRv6 + 规则解析），截图不出浏览器        */
+/* 在浏览器里本地识别（PP-OCRv6 + 规则解析），截图不出浏览器            */
 /* ------------------------------------------------------------------ */
 
 function progressText(p: OcrProgress): string {
@@ -90,27 +49,6 @@ export async function analyzeFileLocal(
   const { warnings, platformGuessed: _guessed, ...result } = parseOcrPage(page, file.name);
   void _guessed;
   return { result, warnings };
-}
-
-/* ------------------------------------------------------------------ */
-/* 备用：服务端多模态大模型识别（需要 API Key，作为以后的增强选项保留）  */
-/* ------------------------------------------------------------------ */
-
-export async function analyzeFileCloud(file: File): Promise<ScreenshotResult> {
-  const segments = await sliceScreenshot(file);
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE}/api/analyze`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ segments, fileName: file.name }),
-    });
-  } catch {
-    throw new Error('连不上识图服务，检查一下网络。');
-  }
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data?.ok) throw new Error(data?.message || `识图失败（${res.status}）`);
-  return data.result as ScreenshotResult;
 }
 
 /** 最多同时识别 3 张 */

@@ -16,7 +16,7 @@ function suggestionFor(q: PriceQuestion, store: Store): { price: number; from: s
   const est = store.estimates
     ? Object.entries(store.estimates).find(([n]) => normalizeName(n) === normalizeName(q.name))
     : undefined;
-  if (est) return { price: est[1], from: 'AI 估价' };
+  if (est) return { price: est[1], from: '截图里的参考价' };
   return null;
 }
 

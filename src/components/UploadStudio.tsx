@@ -1,9 +1,11 @@
 import { AlertCircle, CheckCircle2, ImagePlus, Loader2, RotateCcw, ScanLine, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import type { Platform, UserTweaks } from '../types';
+import type { MenuDish, Platform, UserTweaks } from '../types';
 import { PLATFORMS, PLATFORM_META } from '../types';
 import { analyzeFileLocal, buildStoreFromUploads, MAX_FILES, runWithLimit, type UploadItem } from '../services/upload';
+import { normalizeName } from '../engine/compare';
 import { warmupOcr } from '../ocr/client';
+import { MenuTable } from './MenuTable';
 import { OcrReview } from './OcrReview';
 import { StoreReport } from './StoreReport';
 
@@ -13,6 +15,7 @@ export function UploadStudio() {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [running, setRunning] = useState(false);
   const [tweaks, setTweaks] = useState<UserTweaks>({ picks: {}, prices: {} });
+  const [manualMenu, setManualMenu] = useState<MenuDish[]>([]);
   const [notice, setNotice] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -52,11 +55,20 @@ export function UploadStudio() {
     setRunning(false);
   };
 
-  const store = useMemo(() => buildStoreFromUploads(items), [items]);
+  const store = useMemo(() => {
+    const base = buildStoreFromUploads(items);
+    const manual = manualMenu.filter((d) => d.name.trim() && d.price > 0);
+    if (!manual.length) return base;
+    // 同名（归一化后）以手动录入为准，覆盖 OCR 认出的菜价
+    const manualKeys = new Set(manual.map((d) => normalizeName(d.name)));
+    const fromOcr = base.menu.filter((d) => !manualKeys.has(normalizeName(d.name)));
+    return { ...base, menu: [...fromOcr, ...manual] };
+  }, [items, manualMenu]);
+  const ocrMenuCount = items.reduce((n, it) => n + (it.status === 'done' && it.result?.kind === 'menu' ? it.result.menu.length : 0), 0);
   const doneCount = items.filter((i) => i.status === 'done').length;
   const failed = items.filter((i) => i.status === 'failed');
   const dealCount = store.deals.length;
-  const menuCount = store.menu.length;
+  const manualCount = store.menu.filter((d) => d.isManual).length;
   const pending = items.some((i) => i.status === 'waiting' || i.status === 'failed');
 
   return (
@@ -126,7 +138,10 @@ export function UploadStudio() {
                       <button
                         type="button"
                         aria-label="移除这张"
-                        onClick={() => setItems((p) => p.filter((x) => x.id !== it.id))}
+                        onClick={() => {
+                          URL.revokeObjectURL(it.preview);
+                          setItems((p) => p.filter((x) => x.id !== it.id));
+                        }}
                         className="flex size-6 items-center justify-center rounded-full bg-ink/60 text-white"
                       >
                         <X className="size-3.5" />
@@ -177,8 +192,10 @@ export function UploadStudio() {
                 <button
                   type="button"
                   onClick={() => {
+                    items.forEach((x) => URL.revokeObjectURL(x.preview));
                     setItems([]);
                     setTweaks({ picks: {}, prices: {} });
+                    setManualMenu([]);
                   }}
                   className="inline-flex items-center justify-center gap-1.5 text-sm text-ink-2 hover:text-ink"
                 >
@@ -195,10 +212,14 @@ export function UploadStudio() {
           <div className="mb-5 flex flex-wrap items-center gap-2 text-sm text-ink-2">
             <span className="font-serif text-xl font-black text-ink">{store.name}</span>
             <span>
-              认出 {dealCount} 个团购套餐{menuCount > 0 ? `、${menuCount} 道小程序菜` : '，没有小程序菜单'}
+              认出 {dealCount} 个团购套餐{ocrMenuCount > 0 ? `、${ocrMenuCount} 道小程序菜` : '，没有小程序菜单'}
+              {manualCount > 0 && `，手动录入 ${manualCount} 道`}
             </span>
           </div>
           <OcrReview items={items} onChange={update} />
+          <div className="mb-4">
+            <MenuTable dishes={manualMenu} onChange={setManualMenu} defaultCollapsed={ocrMenuCount > 0} />
+          </div>
           {dealCount === 0 ? (
             <p className="rounded-xl border border-line bg-card px-4 py-4 text-ink-2">
               没有认出团购套餐详情页。请上传团购页里能看到“套餐内容”的那一屏，长截图最好。
