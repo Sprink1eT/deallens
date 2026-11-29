@@ -17,6 +17,8 @@ export interface MenuDish {
   unit?: string;
   /** “39起”这类起步价 */
   isFrom?: boolean;
+  /** 用户手动录入的菜价，来源标签显示为“你录入的价” */
+  manual?: boolean;
 }
 
 /** 套餐里的一项。claimedPrice 是团购页给这项标的价格（很多平台标 ¥0，只给总零售价）。 */
@@ -75,8 +77,8 @@ export interface Store {
   estimates?: Record<string, number>;
 }
 
-/** 价格来源：小程序实价 > 用户补价 > 团购页标价 > 未知 */
-export type PriceSource = 'menu' | 'user' | 'claimed' | 'free' | 'unknown';
+/** 价格来源：小程序实价 > 手动录入 > 用户补价 > 团购页标价 > 未知 */
+export type PriceSource = 'menu' | 'manual' | 'user' | 'claimed' | 'free' | 'unknown';
 
 export interface PricedOption {
   option: DealOption;

@@ -130,7 +130,8 @@ function priceOption(
       key,
       unitPrice: dish.price,
       lineValue: round2(dish.price * qty),
-      source: 'menu',
+      // 手动录入的价与小程序的价都参与同样的计算，只是来源标签不同
+      source: dish.manual ? 'manual' : 'menu',
       matchedName: dish.name,
       isPadding: false,
     };
