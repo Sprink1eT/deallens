@@ -2,7 +2,9 @@ import { AlertCircle, CheckCircle2, ImagePlus, Loader2, RotateCcw, ScanLine, X }
 import { useMemo, useRef, useState } from 'react';
 import type { Platform, UserTweaks } from '../types';
 import { PLATFORMS, PLATFORM_META } from '../types';
-import { analyzeFile, buildStoreFromUploads, MAX_FILES, runWithLimit, type UploadItem } from '../services/upload';
+import { analyzeFileLocal, buildStoreFromUploads, MAX_FILES, runWithLimit, type UploadItem } from '../services/upload';
+import { warmupOcr } from '../ocr/client';
+import { OcrReview } from './OcrReview';
 import { StoreReport } from './StoreReport';
 
 const KIND_LABEL = { deal: '团购页', menu: '小程序菜单', store: '店铺页', other: '没认出来' } as const;
@@ -26,6 +28,8 @@ export function UploadStudio() {
       status: 'waiting' as const,
     }));
     setItems((prev) => [...prev, ...next]);
+    // 选好图就开始在后台下载识别模型，点“开始识别”时少等一会儿
+    if (next.length) warmupOcr().catch(() => undefined);
   };
 
   const update = (id: string, patch: Partial<UploadItem>) =>
@@ -35,11 +39,12 @@ export function UploadStudio() {
     setRunning(true);
     setTweaks({ picks: {}, prices: {} });
     const todo = items.filter((i) => i.status !== 'done');
-    await runWithLimit(todo, 3, async (item) => {
-      update(item.id, { status: 'reading', message: undefined });
+    // 本地识别一张一张来（识别本身已经用了多线程）
+    await runWithLimit(todo, 1, async (item) => {
+      update(item.id, { status: 'reading', message: undefined, progress: '准备中' });
       try {
-        const result = await analyzeFile(item.file);
-        update(item.id, { status: 'done', result });
+        const { result, warnings } = await analyzeFileLocal(item.file, (progress) => update(item.id, { progress }));
+        update(item.id, { status: 'done', result, warnings, progress: undefined });
       } catch (e) {
         update(item.id, { status: 'failed', message: e instanceof Error ? e.message : '识别失败' });
       }
@@ -72,6 +77,7 @@ export function UploadStudio() {
             <p className="font-serif text-lg font-bold text-ink">放进最多 {MAX_FILES} 张截图，长截图也行</p>
             <p className="text-sm text-ink-2">
               团购套餐详情页（美团 / 点评 / 抖音 / 抖省省）+ 商家点餐小程序的菜单页。没有小程序菜单也能算，只是要你确认几个菜价。
+              截图在你的浏览器里本地识别，不会上传。
             </p>
           </div>
           <button
@@ -148,7 +154,7 @@ export function UploadStudio() {
                     ) : it.status === 'failed' ? (
                       <span className="text-red">{it.message}</span>
                     ) : it.status === 'reading' ? (
-                      '正在认字…'
+                      it.progress || '正在认字…'
                     ) : (
                       '等待识别'
                     )}
@@ -165,7 +171,7 @@ export function UploadStudio() {
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-red px-6 py-3 font-semibold text-[#fff6e6] shadow-lift transition hover:bg-red-deep disabled:opacity-40"
               >
                 {running ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <ScanLine className="size-5" aria-hidden />}
-                {running ? '正在识别，每张大约 5~10 秒' : failed.length ? `重试失败的 ${failed.length} 张` : `开始识别 ${items.length} 张`}
+                {running ? '正在本地识别，每张大约 5~20 秒' : failed.length ? `重试失败的 ${failed.length} 张` : `开始识别 ${items.length} 张`}
               </button>
               {!running && (
                 <button
@@ -192,6 +198,7 @@ export function UploadStudio() {
               认出 {dealCount} 个团购套餐{menuCount > 0 ? `、${menuCount} 道小程序菜` : '，没有小程序菜单'}
             </span>
           </div>
+          <OcrReview items={items} onChange={update} />
           {dealCount === 0 ? (
             <p className="rounded-xl border border-line bg-card px-4 py-4 text-ink-2">
               没有认出团购套餐详情页。请上传团购页里能看到“套餐内容”的那一屏，长截图最好。

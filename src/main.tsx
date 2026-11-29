@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import './fonts.css';
 import './styles.css';
 import App from './App';
+import { enableCrossOriginIsolation } from './ocr/isolation';
+
+enableCrossOriginIsolation();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
