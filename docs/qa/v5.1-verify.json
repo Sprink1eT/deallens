@@ -1,0 +1,25 @@
+{
+  "url": "https://deallens-kt06v9ntlua.qoder.zone/#/app/demo",
+  "crossOriginIsolated": true,
+  "fullName": "预售·【任选两件】周三小奖励·下午茶随心搭",
+  "desktop": {
+    "nameVisibleInPage": true,
+    "dealHeadings": [
+      "预售·【任选两件】周三小奖励·下午茶随心搭"
+    ],
+    "clipboardText": "【团购照妖镜】喜茶(长春力旺广场店) 预售·【任选两件】周三小奖励·下午茶随心搭\r\n美团 ¥28.8 最省，抖音贵 ¥5\r\n按小程序单点要 ¥39.8，真实 7.2 折\r\n⚠ 今日不可用，最早后天可用\r\n—— 自己照一下：https://deallens-kt06v9ntlua.qoder.zone/#/app",
+    "firstLine": "【团购照妖镜】喜茶(长春力旺广场店) 预售·【任选两件】周三小奖励·下午茶随心搭\r",
+    "firstLineHasFullName": true
+  },
+  "mobile": {
+    "nameVisibleInPage": true,
+    "clipboardFirstLine": "【团购照妖镜】喜茶(长春力旺广场店) 预售·【任选两件】周三小奖励·下午茶随心搭\r",
+    "firstLineHasFullName": true,
+    "innerWidth": 390,
+    "scrollWidth": 390
+  },
+  "consoleErrors": [
+    "\u001b[0;93m2026-11-30 01:31:35.990039 [W:onnxruntime:Default, cpuid_info.cc:91 LogEarlyWarning] Unknown CPU vendor. cpuinfo_vendor value: 0\u001b[m"
+  ],
+  "elapsedSeconds": "77.6"
+}
