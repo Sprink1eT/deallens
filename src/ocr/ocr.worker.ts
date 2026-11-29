@@ -68,7 +68,9 @@ function load(id: number) {
     const opts: ort.InferenceSession.SessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
     const det = await ort.InferenceSession.create(detBuf, opts);
     const rec = await ort.InferenceSession.create(recBuf, opts);
-    return { det, rec, chars: keys.split('\n') };
+    // 字典按行是字符，Windows 检出（autocrlf）会带 \r，必须剥掉，否则每个字后面多一个空格，
+    // 菜单名被逐字拆开、价格只剩首位数字（“¥299” 被读成 “¥ 2 9 9”）
+    return { det, rec, chars: keys.split('\n').map((s) => s.replace(/\r$/, '')) };
   })();
   ready.catch(() => (ready = null));
   return ready;
