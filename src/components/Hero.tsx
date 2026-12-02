@@ -39,9 +39,9 @@ export function SiteHeader() {
 }
 
 const CAPS = [
-  { icon: Droplets, title: '挤水分', text: '标高原价、凑数小件，逐项拆穿' },
-  { icon: Scale, title: '比平台', text: '同一套餐，四平台谁便宜' },
-  { icon: Layers, title: '比套餐', text: '同平台多套餐，哪个最值' },
+  { icon: Droplets, title: '挤水分', text: '原价里虚高的标价、纸巾湿巾这类凑数项，一项项拆出来。' },
+  { icon: Scale, title: '比平台', text: '同一个套餐，美团、点评、抖音、抖省省谁最便宜。' },
+  { icon: Layers, title: '比套餐', text: '同一个平台的几个套餐，人均多少、哪个最值。' },
 ];
 
 export function Hero() {
@@ -59,7 +59,7 @@ export function Hero() {
         <div className="rise">
           <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-line-2 bg-card/70 px-3 py-1 text-[13px] text-ink-2">
             <span className="size-1.5 rounded-full bg-red" aria-hidden />
-            聚餐前，先看一眼
+            宿舍聚餐 · 团购防坑
           </p>
           <h1 className="font-serif text-[38px] leading-[1.18] font-black tracking-tight text-ink sm:text-[56px]">
             团购写着 <span className="text-ink-3 line-through decoration-red decoration-[3px]">3.8 折</span>
@@ -67,35 +67,35 @@ export function Hero() {
             照一下只剩 <span className="text-red">7.3 折</span>
           </h1>
           <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-ink-2 sm:text-lg">
-            上传团购截图，对照小程序真实菜价，算出你省了多少。
-            <strong className="font-semibold text-ink">哪个平台便宜、哪个套餐最值，一眼看清。</strong>
+            把美团、大众点评、抖音、抖省省的团购截图丢进来，对照商家点餐小程序里的真实菜价，算出你实际省了多少，再告诉你
+            <strong className="font-semibold text-ink">哪个平台最便宜、哪个套餐最值</strong>。
           </p>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
             <a
               href={APP_HREF}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-red px-7 py-3 text-base font-semibold text-[#fff6e6] shadow-lift transition hover:bg-red-deep"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-red px-6 py-3.5 text-base font-semibold text-[#fff6e6] shadow-lift transition hover:bg-red-deep"
             >
               <Camera className="size-5" aria-hidden />
-              上传截图
+              上传我的团购截图
             </a>
             <a
               href="#real"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-ink/80 px-7 py-3 text-base font-semibold text-ink transition hover:bg-ink hover:text-paper"
+              className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink/80 px-6 py-3 text-base font-semibold text-ink transition hover:bg-ink hover:text-paper"
             >
-              看真实案例
+              先看一家真实的店
               <ArrowDown className="size-4" aria-hidden />
             </a>
           </div>
 
-          <ul className="mt-8 grid grid-cols-3 gap-2 sm:mt-9 sm:gap-3">
+          <ul className="mt-8 grid gap-2.5 sm:mt-9 sm:grid-cols-3 sm:gap-3">
             {CAPS.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="rounded-xl border border-line bg-card/60 p-2.5 sm:p-3.5">
-                <div className="flex items-center gap-1.5 sm:block">
-                  <Icon className="size-4 shrink-0 text-red" aria-hidden />
-                  <p className="font-serif text-sm font-bold text-ink sm:mt-1.5 sm:text-base">{title}</p>
-                </div>
-                <p className="mt-1 hidden text-[13px] leading-snug text-ink-2 sm:block">{text}</p>
+              <li key={title} className="rounded-xl border border-line bg-card/60 px-3.5 py-2.5 sm:p-3.5">
+                <p className="flex items-center gap-2 font-serif text-base font-bold text-ink">
+                  <Icon className="size-4 text-red" aria-hidden />
+                  {title}
+                </p>
+                <p className="mt-1 text-[13px] leading-snug text-ink-2">{text}</p>
               </li>
             ))}
           </ul>
@@ -103,7 +103,7 @@ export function Hero() {
 
         {/* 手机端：直接给判决卡；桌面端：放进手机外框，展示移动版界面 */}
         <div className="rise lg:hidden" style={{ animationDelay: '120ms' }}>
-          <p className="mb-3 text-center text-xs text-ink-3">虚构示例 · 结论长这样</p>
+          <p className="mb-3 text-center text-xs text-ink-3">虚构示例 · 看看一张判决书长什么样</p>
           <VerdictCard audit={audit} storeName={DEMO_STORE.name} storeTag="虚构示例" compact />
         </div>
 
@@ -133,7 +133,7 @@ export function Hero() {
                 </div>
               </div>
             </div>
-            <p className="absolute -bottom-9 w-full text-center text-xs text-ink-3">虚构店铺 · 演示常见注水手法</p>
+            <p className="absolute -bottom-9 w-full text-center text-xs text-ink-3">虚构店铺，用来演示常见的注水手法</p>
           </div>
         </div>
       </div>
